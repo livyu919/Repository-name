@@ -65,10 +65,14 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"删除所选" style:UIBarButtonItemStylePlain target:self action:@selector(deleteSelected)];
     
+    // 修复了 UIBarButtonItemStyleDestructive 编译报错
+    UIBarButtonItem *deleteAllBtn = [[UIBarButtonItem alloc] initWithTitle:@"全部删除" style:UIBarButtonItemStylePlain target:self action:@selector(deleteAll)];
+    deleteAllBtn.tintColor = [UIColor systemRedColor];
+
     self.toolbarItems = @[
         [[UIBarButtonItem alloc] initWithTitle:@"全选" style:UIBarButtonItemStylePlain target:self action:@selector(selectAll)],
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil],
-        [[UIBarButtonItem alloc] initWithTitle:@"全部删除" style:UIBarButtonItemStyleDestructive target:self action:@selector(deleteAll)]
+        deleteAllBtn
     ];
     [self.navigationController setToolbarHidden:NO animated:NO];
 }
