@@ -16,13 +16,20 @@ jobs:
 
       - name: Install RootHide Theos
         run: |
+          # 1. 克隆 RootHide 版本的 Theos
           git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
+          
+          # 2. 替换为官方预编译的 SDK
           rm -rf "$HOME/theos/sdks"
           git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
+          
+          # 3. 【关键修复】拉取官方私有头文件库，解决找不到 PSListController 导致的崩溃
+          rm -rf "$HOME/theos/include"
+          git clone --depth 1 https://github.com/theos/headers.git "$HOME/theos/include"
+          
+          # 4. 配置环境变量
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-          echo "Theos SDKs list:"
-          ls "$HOME/theos/sdks"
 
       - name: Build package
         run: |
@@ -32,11 +39,12 @@ jobs:
       - name: Check package contents
         run: |
           ls -lh packages/*.deb
+          # 打印 deb 内部结构，确认 bundle 和 plist 都打包进去了
           dpkg-deb -c packages/*.deb
 
       - name: Upload DEB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AutoOnlineWallpaper-2.2.2-rc1-RootHide
+          name: AutoOnlineWallpaper-DEB
           path: packages/*.deb
           if-no-files-found: error
