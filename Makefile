@@ -8,7 +8,6 @@ TWEAK_NAME = AutoOnlineWallpaper
 AutoOnlineWallpaper_FILES = Tweak.xm
 AutoOnlineWallpaper_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function
 AutoOnlineWallpaper_FRAMEWORKS = UIKit Foundation CoreFoundation
-AutoOnlineWallpaper_LIBRARIES = notify
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
