@@ -21,12 +21,12 @@ static void AOWPostSettingsChanged(void) {
 static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove) {
     NSFileManager *fm = NSFileManager.defaultManager;
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:kAOWDomain];
-    
+    
     id raw = [defaults objectForKey:@"libraryPaths"];
     NSArray *all = [raw isKindOfClass:NSArray.class] ? (NSArray *)raw : @[];
     NSString *prefix = [kAOWLibraryDir stringByAppendingString:@"/"];
     NSMutableArray<NSString *> *remaining = [NSMutableArray array];
-    
+    
     for (id item in all) {
         if (![item isKindOfClass:NSString.class]) continue;
         NSString *path = (NSString *)item;
@@ -40,7 +40,7 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     [defaults setObject:remaining forKey:@"libraryPaths"];
     if (remaining.count == 0) [defaults setObject:@"bing" forKey:@"source"];
     [defaults synchronize];
-    
+    
     AOWPostSettingsChanged();
     return remaining;
 }
@@ -56,15 +56,15 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     self.title = @"已导入的壁纸";
     self.tableView.allowsMultipleSelectionDuringEditing = YES;
     self.tableView.editing = YES;
-    
+    
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:kAOWDomain];
     id raw = [defaults objectForKey:@"libraryPaths"];
     self.paths = [raw isKindOfClass:NSArray.class] ? [raw mutableCopy] : [NSMutableArray array];
     self.selectedPaths = [NSMutableSet set];
-    
+    
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"删除所选" style:UIBarButtonItemStylePlain target:self action:@selector(deleteSelected)];
-    
+    
     // 修复了 UIBarButtonItemStyleDestructive 编译报错
     UIBarButtonItem *deleteAllBtn = [[UIBarButtonItem alloc] initWithTitle:@"全部删除" style:UIBarButtonItemStylePlain target:self action:@selector(deleteAll)];
     deleteAllBtn.tintColor = [UIColor systemRedColor];
@@ -134,14 +134,18 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 @interface AOWRootListController : PSListController <PHPickerViewControllerDelegate>
 @end
 
+@interface AOWRootListController ()
+@property (nonatomic, strong) NSArray *aow_cachedSpecifiers;
+@end
+
 @implementation AOWRootListController
 - (NSArray *)specifiers {
-    NSArray *s = [super valueForKey:@"specifiers"];
-    if (!s) {
-        s = [self loadSpecifiersFromPlistName:@"Root" target:self];
-        [self setValue:s forKey:@"specifiers"];
+    // Keep our own cache. Do not read/write "specifiers" through KVC here:
+    // that can re-enter this getter on some Preferences implementations.
+    if (self.aow_cachedSpecifiers == nil) {
+        self.aow_cachedSpecifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
     }
-    return s;
+    return self.aow_cachedSpecifiers ?: @[];
 }
 
 - (void)selectPhotos:(id)sender {
@@ -205,16 +209,16 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{
         if (!self.isViewLoaded || self.view.window == nil) return;
         if (newPaths.count == 0) { [self showMessage:@"没有成功导入任何图片。"]; return; }
-        
+        
         NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:kAOWDomain];
         id raw = [defaults objectForKey:@"libraryPaths"];
         NSMutableArray *all = [raw isKindOfClass:NSArray.class] ? [raw mutableCopy] : [NSMutableArray array];
-        
+        
         [all addObjectsFromArray:newPaths];
         [defaults setObject:all forKey:@"libraryPaths"];
         [defaults setObject:@"local" forKey:@"source"];
         [defaults synchronize];
-        
+        
         AOWPostSettingsChanged();
         [self showMessage:[NSString stringWithFormat:@"已导入 %lu 张图片，已切换至本地图库。", (unsigned long)newPaths.count]];
         [self reloadSpecifiers];
@@ -230,9 +234,9 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:kAOWDomain];
     id raw = [defaults objectForKey:@"libraryPaths"];
     NSArray *paths = [raw isKindOfClass:NSArray.class] ? (NSArray *)raw : @[];
-    
+    
     if (paths.count == 0) { [self showMessage:@"图库已经是空的。"]; return; }
-    
+    
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"一键删除全部壁纸" message:[NSString stringWithFormat:@"确定删除图库中的全部 %lu 张已导入壁纸吗？此操作不可撤销。", (unsigned long)paths.count] preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"全部删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
