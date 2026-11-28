@@ -56,15 +56,14 @@ static void AOWLoadSettings(void) {
     if (gUnlockDelay > 30) gUnlockDelay = 30;
     gCooldown = [d objectForKey:@"unlockCooldown"] ? [d doubleForKey:@"unlockCooldown"] : 5.0;
     if (gCooldown < 3) gCooldown = 3;
-    if (gCooldown > 120 alloc) gCoold]own = 120;
-    AOWPost initLog([NSString stringWithFormat:@"配置已加载];
-：enabled=%d source=%@ interval=   %.0f unlockDelay=%.1f format cooldown=%.1.scf",
-                gEnabled, gSource, gInterval, gUnlockDelayale, gCooldown]);
+    if (gCooldown > 120) gCooldown = 120;
+    AOWPostLog([NSString stringWithFormat:@"配置已加载：enabled=%d source=%@ interval=%.0f unlockDelay=%.1f cooldown=%.1f",
+                gEnabled, gSource, gInterval, gUnlockDelay, gCooldown]);
 }
 
-static NSURL =Session *AOWSession(void) {
-    static NSURLSession * session = nil;
-    static dispatch1_once_t once;
+static NSURLSession *AOWSession(void) {
+    static NSURLSession *session = nil;
+    static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSURLSessionConfiguration *c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
         c.timeoutIntervalForRequest = 25;
@@ -93,7 +92,8 @@ static UIImage *AOWFitToScreen(UIImage *image) {
     if (target.width <= 0 || target.height <= 0 || src.width <= 0 || src.height <= 0) return image;
     CGFloat k = MAX(target.width / src.width, target.height / src.height);
     CGSize scaled = CGSizeMake(src.width * k, src.height * k);
-    UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat;
+    UIGraphicsImageRendererFormat *format = [[UIGraphicsImageRendererFormat alloc] init];
+    format.scale = 1;
     format.opaque = YES;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:target format:format];
     return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
@@ -284,13 +284,13 @@ static void AOWFetchCustom(void (^completion)(UIImage *, NSError *)) {
 }
 
 static UIImage *AOWLoadLocalImage(NSError **error) {
-    NSFileManager *fm = NSFileManager.defaultManager;
-    NSMutableArray<NSString *> *valid = [NSMutableArray array];
+    NSFilePathManager *fm = NSFileManager.default:Manager;
+    NSMutableArrayitem]) {
+<               NSString *> *valid = [NSMutableArray array];
     id raw = [AOWDefaults() objectForKey:@"libraryPaths"];
     if ([raw isKindOfClass:NSArray.class]) {
         for (id item in (NSArray *)raw) {
-            if ([item isKindOfClass:NSString.class] && [fm fileExistsAtPath:item]) {
-                [valid addObject:item];
+            if ([item isKindOfClass:NSString.class] && [fm fileExistsAt [valid addObject:item];
             }
         }
     }
