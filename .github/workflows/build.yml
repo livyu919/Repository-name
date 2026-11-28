@@ -1,42 +1,78 @@
-name: Build AutoOnlineWallpaper
+steps:
+  - name: Checkout source
+    uses: actions/checkout@v4
 
-on:
-  push:
-  workflow_dispatch:
+  - name: Install build dependencies
+    run: brew install ldid dpkg
 
-jobs:
-  build:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+  - name: Install RootHide Theos
+    run: |
+      git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
+      rm -rf "$HOME/theos/sdks"
+      git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
 
-      - name: Install build dependencies
-        run: brew install ldid dpkg
+      echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+      echo "$HOME/theos/bin" >> "$GITHUB_PATH"
 
-      - name: Install RootHide Theos
-        run: |
-          git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
-          rm -rf "$HOME/theos/sdks"
-          git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
-          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-          echo "Theos SDKs list:"
-          ls "$HOME/theos/sdks"
+      echo "Theos SDKs:"
+      ls "$HOME/theos/sdks"
 
-      - name: Build package
-        run: |
-          make clean
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
+  - name: Build package
+    run: |
+      set -e
+      make clean
+      make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
 
-      - name: Check package contents
-        run: |
-          ls -lh packages/*.deb
-          dpkg-deb -c packages/*.deb
+  - name: Validate DEB package
+    run: |
+      set -e
 
-      - name: Upload DEB artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: AutoOnlineWallpaper-2.2.1-RootHide
-          path: packages/*.deb
-          if-no-files-found: error
+      DEB_COUNT=$(find packages -maxdepth 1 -name '*.deb' | wc -l | tr -d ' ')
+
+      if [ "$DEB_COUNT" != "1" ]; then
+        echo "Error: Expected exactly one DEB, found $DEB_COUNT"
+        exit 1
+      fi
+
+      DEB=$(find packages -maxdepth 1 -name '*.deb' | head -n 1)
+
+      echo "Package: $DEB"
+      dpkg-deb -I "$DEB"
+      dpkg-deb -c "$DEB"
+
+      mkdir -p "$RUNNER_TEMP/aow-deb"
+      dpkg-deb -x "$DEB" "$RUNNER_TEMP/aow-deb/data"
+      dpkg-deb -e "$DEB" "$RUNNER_TEMP/aow-deb/control"
+
+      echo "Extracted package files:"
+      find "$RUNNER_TEMP/aow-deb/data" -type f
+
+  - name: Validate plist files
+    run: |
+      set -e
+
+      find "$RUNNER_TEMP/aow-deb/data" \
+        -type f $begin:math:text$ \-name \'\*\.plist\' $end:math:text$ \
+        -print0 | while IFS= read -r -d '' file; do
+          echo "Checking: $file"
+          plutil -lint "$file"
+        done
+
+  - name: Validate dynamic libraries
+    run: |
+      set -e
+
+      find "$RUNNER_TEMP/aow-deb/data" \
+        -type f -name '*.dylib' \
+        -print0 | while IFS= read -r -d '' file; do
+          echo "Checking: $file"
+          file "$file"
+          lipo -info "$file"
+        done
+
+  - name: Upload DEB artifact
+    uses: actions/upload-artifact@v4
+    with:
+      name: AutoOnlineWallpaper-2.2.2-rc1-RootHide
+      path: packages/*.deb
+      if-no-files-found: error
