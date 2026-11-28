@@ -1,38 +1,42 @@
-steps:
-  - name: Checkout source
-    uses: actions/checkout@v4
+name: Build AutoOnlineWallpaper
 
-  - name: Install build dependencies
-    run: brew install ldid dpkg
+on:
+  push:
+  workflow_dispatch:
 
-  - name: Install RootHide Theos
-    run: |
-      git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
-      rm -rf "$HOME/theos/sdks"
-      git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
-      echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-      echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-      ls "$HOME/theos/sdks"
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-  - name: Build package
-    run: |
-      set -e
-      make clean
-      make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
+      - name: Install build dependencies
+        run: brew install ldid dpkg
 
-  - name: Check package
-    run: |
-      set -e
-      DEB_COUNT=$(find packages -maxdepth 1 -name '*.deb' | wc -l | tr -d ' ')
-      test "$DEB_COUNT" = "1"
+      - name: Install RootHide Theos
+        run: |
+          git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
+          rm -rf "$HOME/theos/sdks"
+          git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+          echo "Theos SDKs list:"
+          ls "$HOME/theos/sdks"
 
-      DEB=$(find packages -maxdepth 1 -name '*.deb' | head -n 1)
-      dpkg-deb -I "$DEB"
-      dpkg-deb -c "$DEB"
+      - name: Build package
+        run: |
+          make clean
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
 
-  - name: Upload DEB artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: AutoOnlineWallpaper-2.2.2-rc1-RootHide
-      path: packages/*.deb
-      if-no-files-found: error
+      - name: Check package contents
+        run: |
+          ls -lh packages/*.deb
+          dpkg-deb -c packages/*.deb
+
+      - name: Upload DEB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoOnlineWallpaper-2.2.2-rc1-RootHide
+          path: packages/*.deb
+          if-no-files-found: error
