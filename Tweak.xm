@@ -36,9 +36,9 @@ static void AOWPostLog(NSString *message) {
     NSLog(@"[AutoOnlineWallpaper] %@", message);
 }
 
+// 移除 [d synchronize] 防止阻塞主线程
 static void AOWLoadSettings(void) {
     NSUserDefaults *d = AOWDefaults();
-    [d synchronize];
     gEnabled = [d objectForKey:@"enable"] ? [d boolForKey:@"enable"] : YES;
     gUnlockEnabled = [d objectForKey:@"unlockEnable"] ? [d boolForKey:@"unlockEnable"] : YES;
     gLockEnabled = [d objectForKey:@"lockScreen"] ? [d boolForKey:@"lockScreen"] : YES;
@@ -56,7 +56,6 @@ static void AOWLoadSettings(void) {
     gCooldown = [d objectForKey:@"unlockCooldown"] ? [d doubleForKey:@"unlockCooldown"] : 5.0;
     if (gCooldown < 3) gCooldown = 3;
     if (gCooldown > 120) gCooldown = 120;
-    AOWPostLog([NSString stringWithFormat:@"配置已加载：enabled=%d source=%@", gEnabled, gSource]);
 }
 
 static NSURLSession *AOWSession(void) {
@@ -72,15 +71,20 @@ static NSURLSession *AOWSession(void) {
     return session;
 }
 
-static UIImage *AOWFitToScreen(UIImage *image) {
-    __block CGSize target = CGSizeZero;
+static CGSize AOWScreenPixelSize(void) {
+    __block CGSize size = CGSizeZero;
     if ([NSThread isMainThread]) {
-        target = UIScreen.mainScreen.nativeBounds.size;
+        size = UIScreen.mainScreen.nativeBounds.size;
     } else {
         dispatch_sync(dispatch_get_main_queue(), ^{
-            target = UIScreen.mainScreen.nativeBounds.size;
+            size = UIScreen.mainScreen.nativeBounds.size;
         });
     }
+    return size;
+}
+
+static UIImage *AOWFitToScreen(UIImage *image) {
+    CGSize target = AOWScreenPixelSize();
     CGSize src = CGSizeMake(image.size.width * image.scale, image.size.height * image.scale);
     if (target.width <= 0 || target.height <= 0 || src.width <= 0 || src.height <= 0) return image;
     CGFloat k = MAX(target.width / src.width, target.height / src.height);
@@ -310,22 +314,27 @@ static void AOWDarwinCallback(CFNotificationCenterRef center, void *observer, CF
     });
 }
 
+// 核心修复：延迟 2 秒加载，彻底告别注销卡机
 %ctor {
     @autoreleasepool {
-        AOWSettingsChanged();
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            AOWSettingsChanged();
+        });
+
         CFNotificationCenterRef center = CFNotificationCenterGetDarwinNotifyCenter();
         CFNotificationCenterAddObserver(center, NULL, AOWDarwinCallback, (__bridge CFStringRef)kChanged, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
         CFNotificationCenterAddObserver(center, NULL, AOWDarwinCallback, (__bridge CFStringRef)kTrigger, NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
-        [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationProtectedDataDidBecomeAvailable object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) { AOWScheduleUnlockChange(); }];
-        notify_register_dispatch("com.apple.springboard.lockstate", &gLockToken, dispatch_get_main_queue(), ^(int token) { AOWHandleLockState(); });
+        
+        [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationProtectedDataDidBecomeAvailable object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) { 
+            AOWScheduleUnlockChange(); 
+        }];
+        
+        notify_register_dispatch("com.apple.springboard.lockstate", &gLockToken, dispatch_get_main_queue(), ^(int token) { 
+            AOWHandleLockState(); 
+        });
+        
         uint64_t initial = 0;
         if (notify_get_state(gLockToken, &initial) == NOTIFY_STATUS_OK) gDeviceLocked = (initial != 0);
     }
 }
-
-%hook SpringBoard
-- (void)applicationDidFinishLaunching:(id)application {
-    %orig;
-    AOWSettingsChanged();
-}
-%end
+// 删除了 %hook SpringBoard 以避免重复触发死锁
