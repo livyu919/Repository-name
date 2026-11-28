@@ -1,13 +1,11 @@
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
-#if __has_include(<Preferences/PSListController.h>)
-#import <Preferences/PSListController.h>
-#else
+
+// 强制使用无变量的假接口，避免任何框架链接
 @interface PSListController : UIViewController
 - (NSArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
 - (void)reloadSpecifiers;
 @end
-#endif
 
 static NSString * const kAOWDomain = @"com.user.autoonlinewallpaper";
 static NSString * const kAOWChanged = @"com.user.autoonlinewallpaper.settingschanged";
@@ -51,7 +49,6 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 @end
 
 @implementation AOWLibraryManagerController
-
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"已导入的壁纸";
@@ -72,15 +69,8 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     ];
     [self.navigationController setToolbarHidden:NO animated:NO];
 }
-
-- (void)close {
-    [self dismissViewControllerAnimated:YES completion:nil];
-}
-
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.paths.count;
-}
-
+- (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.paths.count; }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     static NSString *identifier = @"AOWWallpaperCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:identifier];
@@ -93,17 +83,14 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     return cell;
 }
-
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [self.selectedPaths addObject:self.paths[indexPath.row]];
     [self updateDeleteTitle];
 }
-
 - (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)indexPath {
     [self.selectedPaths removeObject:self.paths[indexPath.row]];
     [self updateDeleteTitle];
 }
-
 - (void)updateDeleteTitle {
     if (self.selectedPaths.count > 0) {
         self.navigationItem.rightBarButtonItem.title = [NSString stringWithFormat:@"删除所选(%lu)", (unsigned long)self.selectedPaths.count];
@@ -111,7 +98,6 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
         self.navigationItem.rightBarButtonItem.title = @"删除所选";
     }
 }
-
 - (void)selectAll {
     for (NSUInteger i = 0; i < self.paths.count; i++) {
         NSIndexPath *index = [NSIndexPath indexPathForRow:i inSection:0];
@@ -120,21 +106,14 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     }
     [self updateDeleteTitle];
 }
-
 - (void)deleteSelected {
     if (self.selectedPaths.count == 0) return;
-    [self confirmTitle:@"删除所选壁纸" message:@"确定删除？" handler:^{
-        [self removePaths:self.selectedPaths.allObjects];
-    }];
+    [self confirmTitle:@"删除所选壁纸" message:@"确定删除？" handler:^{ [self removePaths:self.selectedPaths.allObjects]; }];
 }
-
 - (void)deleteAll {
     if (self.paths.count == 0) return;
-    [self confirmTitle:@"删除全部壁纸" message:@"确定清空图库？" handler:^{
-        [self removePaths:[self.paths copy]];
-    }];
+    [self confirmTitle:@"删除全部壁纸" message:@"确定清空图库？" handler:^{ [self removePaths:[self.paths copy]]; }];
 }
-
 - (void)removePaths:(NSArray<NSString *> *)paths {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSArray *remaining = AOWRemoveLibraryPaths(paths);
@@ -146,23 +125,18 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
         });
     });
 }
-
 - (void)confirmTitle:(NSString *)title message:(NSString *)message handler:(dispatch_block_t)handler {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
-        handler();
-    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) { handler(); }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
-
 @end
 
 @interface AOWRootListController : PSListController <PHPickerViewControllerDelegate>
 @end
 
 @implementation AOWRootListController
-
 - (NSArray *)specifiers {
     NSArray *s = [super valueForKey:@"specifiers"];
     if (!s) {
@@ -171,7 +145,6 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     }
     return s;
 }
-
 - (void)selectPhotos:(id)sender {
     PHPickerConfiguration *configuration = [[PHPickerConfiguration alloc] init];
     configuration.filter = [PHPickerFilter imagesFilter];
@@ -180,7 +153,6 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     picker.delegate = self;
     [self presentViewController:picker animated:YES completion:nil];
 }
-
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results API_AVAILABLE(ios(14.0)) {
     [picker dismissViewControllerAnimated:YES completion:nil];
     if (results.count == 0) return;
@@ -244,12 +216,10 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
         [self reloadSpecifiers];
     });
 }
-
 - (void)triggerNow:(id)sender {
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR("com.user.autoonlinewallpaper.triggernow"), NULL, NULL, YES);
     [self showMessage:@"已发送更换请求。请查看壁纸是否变化（需要开启启用插件）。"];
 }
-
 - (void)deleteAllLibraryPhotos:(id)sender {
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:kAOWDomain];
     id raw = [defaults objectForKey:@"libraryPaths"];
@@ -271,18 +241,15 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
-
 - (void)manageLibrary:(id)sender {
     AOWLibraryManagerController *manager = [[AOWLibraryManagerController alloc] initWithStyle:UITableViewStyleInsetGrouped];
     UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:manager];
     navigation.modalPresentationStyle = UIModalPresentationPageSheet;
     [self presentViewController:navigation animated:YES completion:nil];
 }
-
 - (void)showMessage:(NSString *)message {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"锁屏画报" message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
-
 @end
