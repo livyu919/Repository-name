@@ -1,7 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
 
-// 强制使用无变量的假接口，避免任何框架链接
 @interface PSListController : UIViewController
 - (NSArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
 - (void)reloadSpecifiers;
@@ -22,6 +21,7 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     NSArray *all = [raw isKindOfClass:NSArray.class] ? (NSArray *)raw : @[];
     NSString *prefix = [kAOWLibraryDir stringByAppendingString:@"/"];
     NSMutableArray<NSString *> *remaining = [NSMutableArray array];
+    
     for (id item in all) {
         if (![item isKindOfClass:NSString.class]) continue;
         NSString *path = (NSString *)item;
@@ -34,11 +34,13 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
             [remaining addObject:path];
         }
     }
+    
     [defaults setObject:remaining forKey:@"libraryPaths"];
     if (remaining.count == 0) {
         [defaults setObject:@"bing" forKey:@"source"];
     }
     [defaults synchronize];
+    
     AOWPostSettingsChanged();
     return remaining;
 }
@@ -49,19 +51,24 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 @end
 
 @implementation AOWLibraryManagerController
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"已导入的壁纸";
     self.tableView.allowsMultipleSelectionDuringEditing = YES;
     self.tableView.editing = YES;
+    
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:kAOWDomain];
     id raw = [defaults objectForKey:@"libraryPaths"];
     self.paths = [raw isKindOfClass:NSArray.class] ? [raw mutableCopy] : [NSMutableArray array];
     self.selectedPaths = [NSMutableSet set];
+    
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"删除所选" style:UIBarButtonItemStylePlain target:self action:@selector(deleteSelected)];
+    
     UIBarButtonItem *deleteAllBtn = [[UIBarButtonItem alloc] initWithTitle:@"全部删除" style:UIBarButtonItemStylePlain target:self action:@selector(deleteAll)];
     deleteAllBtn.tintColor = [UIColor systemRedColor];
+
     self.toolbarItems = @[
         [[UIBarButtonItem alloc] initWithTitle:@"全选" style:UIBarButtonItemStylePlain target:self action:@selector(selectAll)],
         [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil],
@@ -69,8 +76,15 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     ];
     [self.navigationController setToolbarHidden:NO animated:NO];
 }
-- (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.paths.count; }
+
+- (void)close {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return self.paths.count;
+}
+
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     static NSString *identifier = @"AOWWallpaperCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:identifier];
@@ -83,14 +97,17 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     return cell;
 }
+
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [self.selectedPaths addObject:self.paths[indexPath.row]];
     [self updateDeleteTitle];
 }
+
 - (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)indexPath {
     [self.selectedPaths removeObject:self.paths[indexPath.row]];
     [self updateDeleteTitle];
 }
+
 - (void)updateDeleteTitle {
     if (self.selectedPaths.count > 0) {
         self.navigationItem.rightBarButtonItem.title = [NSString stringWithFormat:@"删除所选(%lu)", (unsigned long)self.selectedPaths.count];
@@ -98,6 +115,7 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
         self.navigationItem.rightBarButtonItem.title = @"删除所选";
     }
 }
+
 - (void)selectAll {
     for (NSUInteger i = 0; i < self.paths.count; i++) {
         NSIndexPath *index = [NSIndexPath indexPathForRow:i inSection:0];
@@ -106,14 +124,21 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     }
     [self updateDeleteTitle];
 }
+
 - (void)deleteSelected {
     if (self.selectedPaths.count == 0) return;
-    [self confirmTitle:@"删除所选壁纸" message:@"确定删除？" handler:^{ [self removePaths:self.selectedPaths.allObjects]; }];
+    [self confirmTitle:@"删除所选壁纸" message:@"确定删除？" handler:^{ 
+        [self removePaths:self.selectedPaths.allObjects]; 
+    }];
 }
+
 - (void)deleteAll {
     if (self.paths.count == 0) return;
-    [self confirmTitle:@"删除全部壁纸" message:@"确定清空图库？" handler:^{ [self removePaths:[self.paths copy]]; }];
+    [self confirmTitle:@"删除全部壁纸" message:@"确定清空图库？" handler:^{ 
+        [self removePaths:[self.paths copy]]; 
+    }];
 }
+
 - (void)removePaths:(NSArray<NSString *> *)paths {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSArray *remaining = AOWRemoveLibraryPaths(paths);
@@ -125,18 +150,23 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
         });
     });
 }
+
 - (void)confirmTitle:(NSString *)title message:(NSString *)message handler:(dispatch_block_t)handler {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) { handler(); }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) { 
+        handler(); 
+    }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
+
 @end
 
 @interface AOWRootListController : PSListController <PHPickerViewControllerDelegate>
 @end
 
 @implementation AOWRootListController
+
 - (NSArray *)specifiers {
     NSArray *s = [super valueForKey:@"specifiers"];
     if (!s) {
@@ -145,6 +175,7 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     }
     return s;
 }
+
 - (void)selectPhotos:(id)sender {
     PHPickerConfiguration *configuration = [[PHPickerConfiguration alloc] init];
     configuration.filter = [PHPickerFilter imagesFilter];
@@ -153,15 +184,19 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     picker.delegate = self;
     [self presentViewController:picker animated:YES completion:nil];
 }
+
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results API_AVAILABLE(ios(14.0)) {
     [picker dismissViewControllerAnimated:YES completion:nil];
     if (results.count == 0) return;
+
     NSString *directory = kAOWLibraryDir;
     NSFileManager *fm = [NSFileManager defaultManager];
     [fm createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:@{NSFileProtectionKey:NSFileProtectionNone} error:nil];
+
     dispatch_group_t group = dispatch_group_create();
     NSMutableArray<NSString *> *newPaths = [NSMutableArray array];
     const NSUInteger maxBytes = 20 * 1024 * 1024;
+
     for (PHPickerResult *result in results) {
         NSItemProvider *provider = result.itemProvider;
         if (![provider hasItemConformingToTypeIdentifier:@"public.image"]) continue;
@@ -178,7 +213,9 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
                 }
             }
             if (saved) {
-                @synchronized (newPaths) { [newPaths addObject:saved]; }
+                @synchronized (newPaths) { 
+                    [newPaths addObject:saved]; 
+                }
                 dispatch_group_leave(group);
             } else if ([provider canLoadObjectOfClass:UIImage.class]) {
                 [provider loadObjectOfClass:UIImage.class completionHandler:^(id<NSItemProviderReading> object, NSError *err) {
@@ -187,7 +224,9 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
                         if (data.length && data.length <= maxBytes) {
                             NSString *path = [directory stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.jpg", NSUUID.UUID.UUIDString]];
                             if ([data writeToFile:path options:NSDataWritingAtomic error:nil]) {
-                                @synchronized (newPaths) { [newPaths addObject:path]; }
+                                @synchronized (newPaths) { 
+                                    [newPaths addObject:path]; 
+                                }
                             }
                         }
                     }
@@ -198,36 +237,44 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
             }
         }];
     }
+
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{
         if (!self.isViewLoaded || self.view.window == nil) return;
         if (newPaths.count == 0) { 
             [self showMessage:@"没有成功导入任何图片。"]; 
             return; 
         }
+        
         NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:kAOWDomain];
         id raw = [defaults objectForKey:@"libraryPaths"];
         NSMutableArray *all = [raw isKindOfClass:NSArray.class] ? [raw mutableCopy] : [NSMutableArray array];
+        
         [all addObjectsFromArray:newPaths];
         [defaults setObject:all forKey:@"libraryPaths"];
         [defaults setObject:@"local" forKey:@"source"];
         [defaults synchronize];
+        
         AOWPostSettingsChanged();
         [self showMessage:[NSString stringWithFormat:@"已导入 %lu 张图片，已切换至本地图库。", (unsigned long)newPaths.count]];
         [self reloadSpecifiers];
     });
 }
+
 - (void)triggerNow:(id)sender {
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR("com.user.autoonlinewallpaper.triggernow"), NULL, NULL, YES);
     [self showMessage:@"已发送更换请求。请查看壁纸是否变化（需要开启启用插件）。"];
 }
+
 - (void)deleteAllLibraryPhotos:(id)sender {
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:kAOWDomain];
     id raw = [defaults objectForKey:@"libraryPaths"];
     NSArray *paths = [raw isKindOfClass:NSArray.class] ? (NSArray *)raw : @[];
+    
     if (paths.count == 0) { 
         [self showMessage:@"图库已经是空的。"]; 
         return; 
     }
+    
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"一键删除全部壁纸" message:[NSString stringWithFormat:@"确定删除图库中的全部 %lu 张已导入壁纸吗？此操作不可撤销。", (unsigned long)paths.count] preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"全部删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
@@ -241,15 +288,18 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
+
 - (void)manageLibrary:(id)sender {
     AOWLibraryManagerController *manager = [[AOWLibraryManagerController alloc] initWithStyle:UITableViewStyleInsetGrouped];
     UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:manager];
     navigation.modalPresentationStyle = UIModalPresentationPageSheet;
     [self presentViewController:navigation animated:YES completion:nil];
 }
+
 - (void)showMessage:(NSString *)message {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"锁屏画报" message:message preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];
 }
+
 @end
