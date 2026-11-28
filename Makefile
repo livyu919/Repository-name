@@ -1,10 +1,15 @@
+ARCHS = arm64 arm64e
+TARGET = iphone:clang:latest:15.0
+THEOS_PACKAGE_SCHEME = roothide
+
 include $(THEOS)/makefiles/common.mk
 
-BUNDLE_NAME = AutoOnlineWallpaperPrefs
-AutoOnlineWallpaperPrefs_FILES = AOWRootListController.m
-AutoOnlineWallpaperPrefs_FRAMEWORKS = UIKit PhotosUI
-AutoOnlineWallpaperPrefs_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
-AutoOnlineWallpaperPrefs_RESOURCE_DIRS = Resources
-AutoOnlineWallpaperPrefs_LDFLAGS = -undefined dynamic_lookup
+TWEAK_NAME = AutoOnlineWallpaper
+AutoOnlineWallpaper_FILES = Tweak.xm
+AutoOnlineWallpaper_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function
+AutoOnlineWallpaper_FRAMEWORKS = UIKit Foundation CoreFoundation
 
-include $(THEOS_MAKE_PATH)/bundle.mk
+include $(THEOS_MAKE_PATH)/tweak.mk
+
+SUBPROJECTS += Preferences
+include $(THEOS_MAKE_PATH)/aggregate.mk
