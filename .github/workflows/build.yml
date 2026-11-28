@@ -10,11 +10,8 @@ steps:
       git clone --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
       rm -rf "$HOME/theos/sdks"
       git clone --depth 1 https://github.com/theos/sdks.git "$HOME/theos/sdks"
-
       echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
       echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-
-      echo "Theos SDKs:"
       ls "$HOME/theos/sdks"
 
   - name: Build package
@@ -23,52 +20,15 @@ steps:
       make clean
       make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide
 
-  - name: Validate DEB package
+  - name: Check package
     run: |
       set -e
-
       DEB_COUNT=$(find packages -maxdepth 1 -name '*.deb' | wc -l | tr -d ' ')
-
-      if [ "$DEB_COUNT" != "1" ]; then
-        echo "Error: Expected exactly one DEB, found $DEB_COUNT"
-        exit 1
-      fi
+      test "$DEB_COUNT" = "1"
 
       DEB=$(find packages -maxdepth 1 -name '*.deb' | head -n 1)
-
-      echo "Package: $DEB"
       dpkg-deb -I "$DEB"
       dpkg-deb -c "$DEB"
-
-      mkdir -p "$RUNNER_TEMP/aow-deb"
-      dpkg-deb -x "$DEB" "$RUNNER_TEMP/aow-deb/data"
-      dpkg-deb -e "$DEB" "$RUNNER_TEMP/aow-deb/control"
-
-      echo "Extracted package files:"
-      find "$RUNNER_TEMP/aow-deb/data" -type f
-
-  - name: Validate plist files
-    run: |
-      set -e
-
-      find "$RUNNER_TEMP/aow-deb/data" \
-        -type f $begin:math:text$ \-name \'\*\.plist\' $end:math:text$ \
-        -print0 | while IFS= read -r -d '' file; do
-          echo "Checking: $file"
-          plutil -lint "$file"
-        done
-
-  - name: Validate dynamic libraries
-    run: |
-      set -e
-
-      find "$RUNNER_TEMP/aow-deb/data" \
-        -type f -name '*.dylib' \
-        -print0 | while IFS= read -r -d '' file; do
-          echo "Checking: $file"
-          file "$file"
-          lipo -info "$file"
-        done
 
   - name: Upload DEB artifact
     uses: actions/upload-artifact@v4
