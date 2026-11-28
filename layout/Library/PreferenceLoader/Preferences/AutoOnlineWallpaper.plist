@@ -6,6 +6,6 @@
     <key>cell</key><string>PSLinkCell</string>
     <key>detail</key><string>AOWRootListController</string>
     <key>icon</key><string>icon.png</string>
-    <key>label</key><string>自动在线壁纸</string>
+    <key>label</key><string>锁屏画报</string>
   </dict>
 </dict></plist>
