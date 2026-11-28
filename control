@@ -1,0 +1,12 @@
+Package: com.user.autoonlinewallpaper
+Name: AutoOnlineWallpaper
+Version: 2.2.1
+Architecture: iphoneos-arm64
+Description: Unlock-triggered automatic wallpaper changer for RootHide
+ Supports Bing / Unsplash / custom API / local library.
+ Unlock-triggered and interval-based wallpaper change.
+ iOS 17 runtime PosterBoard/SBSUI adapter with guarded fallback.
+Maintainer: user
+Author: user
+Section: Tweaks
+Depends: firmware (>= 15.0), com.roothide.bootstrap, ellekit | mobilesubstrate, preferenceloader
