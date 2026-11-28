@@ -6,6 +6,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = AutoOnlineWallpaper
 AutoOnlineWallpaper_FILES = Tweak.xm
+AutoOnlineWallpaper_FILTER = Bundles = com.apple.springboard
 AutoOnlineWallpaper_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-unused-function
 AutoOnlineWallpaper_FRAMEWORKS = UIKit Foundation CoreFoundation
 
