@@ -1,4 +1,5 @@
 #import "JobTrace.h"
+#import "JobSettings.h"
 #import "AOWSource.h"
 #import "AOWApply.h"
 #import <unistd.h>
@@ -21,7 +22,7 @@ static void handleApplyRequest(void) {
     alarm(100);
     CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
     CFPreferencesAppSynchronize(domain);
-    NSDictionary *prefs = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
+    NSDictionary *prefs = AOWJobSettings();
     if (!prefs.count) _exit(41); // No readable source settings. Never guess a source.
     AOWFetch(prefs, ^(UIImage *image) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -81,7 +82,7 @@ static void inspectLibrary(void) {
             if (!strcmp(name, "sourceCheck")) {
                 CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
                 CFPreferencesAppSynchronize(domain);
-                NSDictionary *prefs = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
+                NSDictionary *prefs = AOWJobSettings();
                 if (!prefs.count) _exit(41);
                 alarm(100);
                 AOWFetch(prefs, ^(UIImage *image) { _exit(image ? 0 : 42); });
@@ -128,7 +129,7 @@ int main(int argc, char **argv) {
         alarm(100);
         CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
         CFPreferencesAppSynchronize(domain);
-        NSDictionary *prefs = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
+        NSDictionary *prefs = AOWJobSettings();
         AOWRecord(@"image", @"fetching");
         AOWFetch(prefs, ^(UIImage *image) {
             dispatch_async(dispatch_get_main_queue(), ^{

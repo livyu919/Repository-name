@@ -1,4 +1,5 @@
 #import "JobTrace.h"
+#import "JobSettings.h"
 #import <mach-o/dyld.h>
 #import <spawn.h>
 #import <sys/wait.h>
@@ -51,8 +52,7 @@ static void changeWallpaper(BOOL fromUnlock) {
 static void reloadSettings(void) {
     cancelImageJob();
     generation++;
-    CFPreferencesAppSynchronize(CFSTR(AOW_DOMAIN));
-    settings = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, CFSTR(AOW_DOMAIN), kCFPreferencesCurrentUser, kCFPreferencesAnyHost)) ?: @{};
+    settings = AOWJobSettings() ?: @{};
     if (intervalTimer) { dispatch_source_cancel(intervalTimer); intervalTimer = nil; }
     NSInteger interval = seconds(@"interval", 0, 0, INT32_MAX);
     if (enabled(@"enable") && interval >= 60) {
