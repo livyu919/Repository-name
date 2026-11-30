@@ -13,6 +13,8 @@
 }
 - (NSMutableArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
 - (void)reloadSpecifiers;
+- (id)readPreferenceValue:(id)specifier;
+- (void)setPreferenceValue:(id)value specifier:(id)specifier;
 @end
 
 static NSString * const kAOWDomain = @"com.user.autoonlinewallpaper";
@@ -175,6 +177,22 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 @end
 
 @implementation AOWRootListController
+
+- (id)intervalMinutes:(id)specifier {
+    NSInteger seconds = [[super readPreferenceValue:specifier] integerValue];
+    return seconds >= 60 ? [NSString stringWithFormat:@"%g", seconds / 60.0] : @"0";
+}
+
+- (void)setIntervalMinutes:(id)value specifier:(id)specifier {
+    NSScanner *scanner = [NSScanner scannerWithString:[value description] ?: @""];
+    double minutes = 0;
+    if ([scanner scanDouble:&minutes] && scanner.isAtEnd && isfinite(minutes) && minutes >= 0 && minutes <= INT32_MAX / 60.0) {
+        NSInteger seconds = minutes == 0 ? 0 : MAX(60, (NSInteger)llround(minutes * 60.0));
+        [super setPreferenceValue:@(seconds) specifier:specifier];
+        AOWPostSettingsChanged();
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{ [self reloadSpecifiers]; });
+}
 
 - (NSArray *)specifiers {
     if (!_specifiers) {

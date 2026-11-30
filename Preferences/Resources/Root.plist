@@ -186,7 +186,9 @@
 			<key>keyboard</key>
 			<string>NumbersAndPunctuation</string>
 			<key>label</key>
-			<string>定时更换间隔（秒，0=关闭；非0时低于60视为关闭）</string>
+			<string>换图间隔（分钟，最低 1；0 关闭）</string>
+			<key>get</key><string>intervalMinutes:</string>
+			<key>set</key><string>setIntervalMinutes:specifier:</string>
 		</dict>
 		<dict>
 			<key>cell</key>
