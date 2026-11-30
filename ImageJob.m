@@ -13,7 +13,14 @@ static void inspectLibrary(void) {
             NSString *library = @"/var/mobile/Library/AutoOnlineWallpaper/Library";
             NSError *error = nil;
             NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:library error:&error];
-            if (error) _exit(7);
+            if (!names) {
+                NSError *cause = error;
+                while (cause && ![cause.domain isEqual:NSPOSIXErrorDomain]) {
+                    cause = cause.userInfo[NSUnderlyingErrorKey];
+                }
+                NSInteger code = cause.code;
+                _exit(code > 0 && code < 128 ? 64 + (int)code : 7);
+            }
             for (NSString *name in names) {
                 if (AOWLocalImage([library stringByAppendingPathComponent:name])) _exit(0);
             }
