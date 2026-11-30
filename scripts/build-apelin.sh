@@ -43,8 +43,9 @@ for arch in $archs; do
     clang -arch "$arch" "$@" -fobjc-arc -bundle -F"$SDKROOT/System/Library/PrivateFrameworks" -framework Preferences \
         "$APELIN_PROJECT_ROOT/Preferences/AOWRootListController.m" -framework UIKit \
         -framework Foundation -framework CoreFoundation -framework PhotosUI -framework ImageIO -framework CoreGraphics -o "prefs.$arch"
+    clang -arch "$arch" "$@" -fobjc-arc -dynamiclib -install_name @rpath/AOWHomePreview.dylib "-DAPELIN_BUILD_ID=\"$APELIN_BUILD_ID\"" "$APELIN_PROJECT_ROOT/AOWHomePreview.m" -framework UIKit -framework Foundation -framework ImageIO -framework CoreGraphics -o "preview.$arch"
 done
-for product in worker imagejob prefs; do
+for product in worker imagejob prefs preview; do
     if [ "$archs" = arm64e ]; then
         cp "$product.arm64e" "${product:?}"
     else
@@ -52,6 +53,10 @@ for product in worker imagejob prefs; do
     fi
     ldid -S "$product"
 done
+dest="${lib:?}/MobileSubstrate/DynamicLibraries"
+mkdir -p "$dest"
+install -m 755 preview "${dest:?}/AOWHomePreview.dylib"
+install -m 644 "$APELIN_PROJECT_ROOT/Filter.plist" "${dest:?}/AOWHomePreview.plist"
 install -m 755 imagejob "${root:?}$APELIN_PREFIX/usr/libexec/aow-image-job"
 install -m 755 worker "${root:?}$APELIN_PREFIX/usr/libexec/aow-worker"
 install -m 755 prefs "${bundle:?}/$prefs"
