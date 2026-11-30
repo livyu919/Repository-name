@@ -35,8 +35,10 @@ static void handleApplyRequest(void) {
         });
     });
 }
+static NSString *lastConnectionError;
 static CFDataRef inspectPreview(CFMessagePortRef port, SInt32 message, CFDataRef data, void *info) {
     @autoreleasepool {
+        if (message == 4) return CFBridgingRetain([(lastConnectionError ?: @"pending") dataUsingEncoding:NSUTF8StringEncoding]);
         if (message == 3) {
             NSBundle *bundle = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/PosterBoardServices.framework"];
             NSError *error = nil;
@@ -89,7 +91,17 @@ static void inspectLibrary(void) {
                 id (*getInterface)(id, SEL, NSError *__autoreleasing *) = (void *)[service methodForSelector:interfaceSelector];
                 id proxy = getInterface(service, interfaceSelector, &connectionError);
                 AOWRecord(@"connection", [NSString stringWithFormat:@"proxy=%d error=%@:%ld underlying=%@", proxy != nil, connectionError.domain ?: @"none", (long)connectionError.code, connectionError.userInfo[NSUnderlyingErrorKey] ?: @"none"]);
-                if (!proxy) _exit(74);
+                if (!proxy) {
+                    NSError *cause = connectionError;
+                    NSMutableArray *chain = [NSMutableArray array];
+                    for (int i = 0; cause && i < 4; ++i) {
+                        [chain addObject:[NSString stringWithFormat:@"%@:%ld (%@)", cause.domain, (long)cause.code, cause.localizedDescription]];
+                        cause = cause.userInfo[NSUnderlyingErrorKey];
+                    }
+                    lastConnectionError = [chain.count ? [chain componentsJoinedByString:@" <- "] : @"no NSError supplied" copy];
+                    alarm(12); // Allow the diagnostic client to collect the reply.
+                    return;
+                }
                 SEL fetch = NSSelectorFromString(@"fetchActivePosterConfiguration:");
                 if (![service respondsToSelector:fetch]) _exit(51);
                 SEL selected = NSSelectorFromString(@"fetchSelectedConfiguration:");
@@ -164,11 +176,12 @@ static void inspectLibrary(void) {
 int main(int argc, char **argv) {
     @autoreleasepool {
         if (argc != 2) return 2;
-        if (!strcmp(argv[1], "--query-active-poster")) {
+        BOOL diagnostic = !strcmp(argv[1], "--connection-error");
+        if (diagnostic || !strcmp(argv[1], "--query-active-poster")) {
             CFMessagePortRef remote = CFMessagePortCreateRemote(NULL, AOWProbePort);
             if (!remote) { puts("service unavailable"); return 3; }
             CFDataRef reply = NULL;
-            SInt32 code = CFMessagePortSendRequest(remote, 3, NULL, 3, 8, kCFRunLoopDefaultMode, &reply);
+            SInt32 code = CFMessagePortSendRequest(remote, diagnostic ? 4 : 3, NULL, 3, 8, kCFRunLoopDefaultMode, &reply);
             CFRelease(remote);
             if (code || !reply) { printf("service request failed %d\n", (int)code); return 4; }
             fwrite(CFDataGetBytePtr(reply), 1, CFDataGetLength(reply), stdout);
