@@ -103,9 +103,16 @@ static void inspectLibrary(void) {
                         id (*query)(id, SEL, id, NSError *__autoreleasing *) = (void *)[service methodForSelector:queryRole];
                         id result = query(service, queryRole, *role, &error);
                         if (result) _exit(65);
-                        if (!error) _exit(66);
-                        if ([error.domain isEqualToString:@"PRSService"] && error.code >= 0 && error.code < 32) _exit(80 + (int)error.code);
-                        _exit(67);
+                        SEL list = NSSelectorFromString(@"fetchPosterConfigurations:");
+                        if (![service respondsToSelector:list]) _exit(68);
+                        void (^listed)(id) = ^(id rows) {
+                            (void)[service class];
+                            if (!rows) _exit(69);
+                            if (![rows respondsToSelector:@selector(count)]) _exit(70);
+                            _exit([rows count] ? 72 : 71);
+                        };
+                        void (*listAll)(id, SEL, id) = (void *)[service methodForSelector:list];
+                        listAll(service, list, listed);
                     };
                     void (*query)(id, SEL, id) = (void *)[service methodForSelector:selected];
                     query(service, selected, finish);
