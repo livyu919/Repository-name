@@ -1,9 +1,17 @@
-#import <UIKit/UIKit.h>
+#import <Foundation/Foundation.h>
+#import <mach-o/dyld.h>
+#import <spawn.h>
+#import <sys/wait.h>
+#import <signal.h>
+#import <crt_externs.h>
 #import <notify.h>
 #import <unistd.h>
 #import <os/log.h>
-#import "AOWSource.h"
-#import "AOWApply.h"
+static pid_t jobPID;
+static dispatch_source_t jobMonitor;
+static void cancelImageJob(void) {
+    if (jobPID > 0) kill(jobPID, SIGTERM);
+}
 
 #ifndef APELIN_BUILD_ID
 #define APELIN_BUILD_ID "standalone"
@@ -32,26 +40,35 @@ static void changeWallpaper(BOOL fromUnlock) {
     if (busy || !enabled(@"enable") || (!enabled(@"lockScreen") && !enabled(@"homeScreen"))) return;
     NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
     if (fromUnlock && (locked || !enabled(@"unlockEnable") || now - lastStart < seconds(@"unlockCooldown", 5, 3, 120))) return;
+    char executable[PATH_MAX];
+    uint32_t size = sizeof(executable);
+    if (_NSGetExecutablePath(executable, &size)) return;
+    NSString *directory = @(executable).stringByDeletingLastPathComponent;
+    const char *path = [directory stringByAppendingPathComponent:@"aow-image-job"].fileSystemRepresentation;
+    char mask[] = { '0' + enabled(@"lockScreen") + 2 * enabled(@"homeScreen"), 0 };
+    char *args[] = { (char *)path, mask, NULL };
+    pid_t child;
+    int error = posix_spawn(&child, path, NULL, NULL, args, *_NSGetEnviron());
+    if (error) { os_log_error(logger, "Image job spawn failed: %d", error); return; }
     busy = YES;
+    jobPID = child;
     lastStart = now;
-    NSUInteger ticket = generation;
-    os_log(logger, "Fetching wallpaper (unlock=%d)", fromUnlock);
-    AOWFetch(settings, ^(UIImage *image) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-            busy = NO;
-            if (ticket != generation || !enabled(@"enable")) return;
-            if (!image) { os_log_error(logger, "Wallpaper download or decode failed"); return; }
-            // Bound a stalled private API call to this worker's lifetime.
-            alarm(20);
-            BOOL submitted = AOWApply(image, enabled(@"lockScreen"), enabled(@"homeScreen"));
-            alarm(0);
-            if (submitted) os_log(logger, "Wallpaper request submitted");
-            else os_log_error(logger, "Wallpaper interface unavailable or request failed");
-        });
+    os_log(logger, "Image job started pid=%d unlock=%d", child, fromUnlock);
+    jobMonitor = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, child, DISPATCH_PROC_EXIT, dispatch_get_main_queue());
+    dispatch_source_set_event_handler(jobMonitor, ^{
+        int status = 0;
+        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
+        dispatch_source_cancel(jobMonitor);
+        jobMonitor = nil;
+        jobPID = 0;
+        busy = NO;
+        os_log(logger, "Image job finished status=%{public}d", status);
     });
+    dispatch_resume(jobMonitor);
 }
 
 static void reloadSettings(void) {
+    cancelImageJob();
     generation++;
     CFPreferencesAppSynchronize(CFSTR(AOW_DOMAIN));
     settings = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, CFSTR(AOW_DOMAIN), kCFPreferencesCurrentUser, kCFPreferencesAnyHost)) ?: @{};
@@ -70,7 +87,7 @@ static void readLockState(int token) {
     uint64_t state;
     if (notify_get_state(token, &state) != NOTIFY_STATUS_OK) return;
     BOOL unlocked = lockKnown && locked && !state;
-    if (!lockKnown || locked != (state != 0)) generation++;
+    if (!lockKnown || locked != (state != 0)) { generation++; cancelImageJob(); }
     locked = state != 0;
     lockKnown = YES;
     if (!unlocked || !enabled(@"enable") || !enabled(@"unlockEnable")) return;
