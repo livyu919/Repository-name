@@ -275,6 +275,11 @@
 		</dict>
 		<dict>
 			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>测试：用图库图片更换主屏幕</string>
+			<key>action</key><string>applyImportedPreview:</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
 			<key>label</key><string>测试：将主屏幕换为插件图标</string>
 			<key>action</key><string>testLocalWallpaper:</string>
 		</dict>

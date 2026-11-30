@@ -10,12 +10,15 @@ extern void xpc_set_event_stream_handler(const char *, dispatch_queue_t, void (^
 static CFDataRef inspectPreview(CFMessagePortRef port, SInt32 message, CFDataRef data, void *info) {
     @autoreleasepool {
         BOOL ok = NO;
-        if (message == 1 && data && CFDataGetLength(data) <= AOWProbeLimit) {
+        if ((message == 1 || message == 2) && data && CFDataGetLength(data) <= AOWProbeLimit) {
             CGImageSourceRef source = CGImageSourceCreateWithData(data, NULL);
             if (source) {
                 NSDictionary *opts = @{(__bridge id)kCGImageSourceThumbnailMaxPixelSize:@256, (__bridge id)kCGImageSourceCreateThumbnailFromImageAlways:@YES, (__bridge id)kCGImageSourceShouldCacheImmediately:@YES};
                 CGImageRef img = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)opts);
-                if (img) { ok = YES; CGImageRelease(img); }
+                if (img) {
+                    ok = message == 1 || AOWApply([UIImage imageWithCGImage:img], NO, YES);
+                    CGImageRelease(img);
+                }
                 CFRelease(source);
             }
         }

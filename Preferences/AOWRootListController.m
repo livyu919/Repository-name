@@ -285,7 +285,16 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 }
 
 - (void)verifyImportedPreview:(id)sender {
-    UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"验证单张图片" message:@"正在读取图库…" preferredStyle:UIAlertControllerStyleAlert];
+    [self sendImportedPreviewToHome:NO];
+}
+
+- (void)applyImportedPreview:(id)sender {
+    [self sendImportedPreviewToHome:YES];
+}
+
+- (void)sendImportedPreviewToHome:(BOOL)apply {
+    NSString *title = apply ? @"测试主屏幕壁纸" : @"验证单张图片";
+    UIAlertController *progress = [UIAlertController alertControllerWithTitle:title message:@"正在读取图库…" preferredStyle:UIAlertControllerStyleAlert];
     [progress addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:progress animated:YES completion:nil];
     __block BOOL finished = NO;
@@ -310,10 +319,14 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
             CFMessagePortRef remote = CFMessagePortCreateRemote(NULL, AOWProbePort);
             if (!remote) { message = @"已生成缩略图，未找到图片服务端口。"; break; }
             CFDataRef reply = NULL;
-            SInt32 status = CFMessagePortSendRequest(remote, 1, (__bridge CFDataRef)jpeg, 2, 5, kCFRunLoopDefaultMode, &reply);
+            SInt32 status = CFMessagePortSendRequest(remote, apply ? 2 : 1, (__bridge CFDataRef)jpeg, 2, 5, kCFRunLoopDefaultMode, &reply);
             CFRelease(remote);
             if (status != 0) message = [NSString stringWithFormat:@"图片服务通信失败（%d）。", (int)status];
-            else message = reply && CFDataGetLength(reply) == 1 && CFDataGetBytePtr(reply)[0] == 1 ? @"图片服务已成功解码图库缩略图。" : @"图片服务未能解码缩略图。";
+            else {
+                BOOL ok = reply && CFDataGetLength(reply) == 1 && CFDataGetBytePtr(reply)[0] == 1;
+                if (apply) message = ok ? @"主屏幕壁纸接口返回成功。请回桌面核对图库图片。" : @"图片服务未能提交主屏幕壁纸。";
+                else message = ok ? @"图片服务已成功解码图库缩略图。" : @"图片服务未能解码缩略图。";
+            }
             if (reply) CFRelease(reply);
             break;
         }
