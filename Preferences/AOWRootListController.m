@@ -285,6 +285,13 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 }
 
 - (void)verifyImportedPreview:(id)sender {
+    UIAlertController *progress = [UIAlertController alertControllerWithTitle:@"验证单张图片" message:@"正在读取图库…" preferredStyle:UIAlertControllerStyleAlert];
+    [progress addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:progress animated:YES completion:nil];
+    __block BOOL finished = NO;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (!finished) progress.message = [progress.message stringByAppendingString:@"\n等待已超过 10 秒。"];
+    });
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSString *message = @"未能从插件图库生成缩略图。";
         NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:kAOWLibraryDir error:nil];
@@ -299,6 +306,7 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
             NSData *jpeg = UIImageJPEGRepresentation([UIImage imageWithCGImage:thumb], 0.8);
             CGImageRelease(thumb);
             if (!jpeg.length || jpeg.length > AOWProbeLimit) continue;
+            dispatch_async(dispatch_get_main_queue(), ^{ progress.message = @"已生成缩略图，正在连接图片服务…"; });
             CFMessagePortRef remote = CFMessagePortCreateRemote(NULL, AOWProbePort);
             if (!remote) { message = @"已生成缩略图，未找到图片服务端口。"; break; }
             CFDataRef reply = NULL;
@@ -309,7 +317,7 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
             if (reply) CFRelease(reply);
             break;
         }
-        dispatch_async(dispatch_get_main_queue(), ^{ if (self.viewIfLoaded.window) [self showMessage:message]; });
+        dispatch_async(dispatch_get_main_queue(), ^{ finished = YES; progress.message = message; });
     });
 }
 
