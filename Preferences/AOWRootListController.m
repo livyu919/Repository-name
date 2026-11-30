@@ -1,5 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
+#import <os/log.h>
+#import "../AOWApply.h"
 
 @interface PSViewController : UIViewController
 @end
@@ -260,6 +262,23 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
         AOWPostSettingsChanged();
         [self showMessage:[NSString stringWithFormat:@"已导入 %lu 张图片，已切换至本地图库。", (unsigned long)newPaths.count]];
         [self reloadSpecifiers];
+    });
+}
+
+- (void)testLocalWallpaper:(id)sender {
+    static BOOL pending;
+    if (pending) { [self showMessage:@"上一笔测试请求尚未返回。不会重复发送。"]; return; }
+    NSString *file = [[NSBundle bundleForClass:AOWRootListController.class] pathForResource:@"AutoOnlineWallpaper" ofType:@"png"];
+    if (!file) { [self showMessage:@"找不到本地测试图。没有发送请求。"]; return; }
+    pending = YES;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        UIImage *image = [UIImage imageWithContentsOfFile:file];
+        BOOL ok = image && AOWApply(image, NO, YES);
+        os_log(OS_LOG_DEFAULT, "AOW manual panel test: decoded=%d submitted=%d", image != nil, ok);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            pending = NO;
+            if (self.viewIfLoaded.window) [self showMessage:!image ? @"本地测试图读取失败。" : ok ? @"接口返回成功。请回主屏幕核对壁纸是否变成插件图标。" : @"壁纸接口不可用或拒绝了请求。"];
+        });
     });
 }
 
