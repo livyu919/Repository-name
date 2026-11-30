@@ -18,6 +18,7 @@ bundle="$lib/PreferenceBundles/$prefs.bundle"
 mkdir -p "$root/DEBIAN" "$bundle" "$lib/LaunchDaemons" "$root$APELIN_PREFIX/usr/libexec"
 cp -R layout/Library/PreferenceLoader "${lib:?}/"
 sed "s|@PREFIX@|$APELIN_PREFIX|g" packaging/worker.plist > "$lib/LaunchDaemons/com.user.autoonlinewallpaper.worker.plist"
+sed "s|@PREFIX@|$APELIN_PREFIX|g" packaging/imagejob.plist > "$lib/LaunchDaemons/com.user.autoonlinewallpaper.imagejob.plist"
 for hook in postinst prerm; do
     sed "s|@PREFIX@|$APELIN_PREFIX|g" "packaging/$hook" > "$root/DEBIAN/$hook"
     chmod 755 "$root/DEBIAN/$hook"

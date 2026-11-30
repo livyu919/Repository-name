@@ -4,6 +4,7 @@ label=com.user.autoonlinewallpaper.worker
 case "${1:-}" in
     remove|upgrade|deconfigure)
         for domain in system user/501 gui/501; do
+            launchctl bootout "$domain/com.user.autoonlinewallpaper.imagejob" 2>/dev/null || true
             launchctl bootout "$domain/$label" 2>/dev/null || true
         done ;;
 esac
