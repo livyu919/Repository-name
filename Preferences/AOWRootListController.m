@@ -284,6 +284,22 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     });
 }
 
+- (void)queryActivePoster:(id)sender {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        CFMessagePortRef port = CFMessagePortCreateRemote(NULL, AOWProbePort);
+        NSString *status = @"未连接到图片服务。";
+        if (port) {
+            CFDataRef reply = NULL;
+            SInt32 code = CFMessagePortSendRequest(port, 3, NULL, 3, 8, kCFRunLoopDefaultMode, &reply);
+            CFRelease(port);
+            NSData *bytes = CFBridgingRelease(reply);
+            NSString *text = [[NSString alloc] initWithData:bytes ?: NSData.data encoding:NSUTF8StringEncoding];
+            status = !code && text.length ? text : [NSString stringWithFormat:@"图片服务没有返回查询结果（%d）。", (int)code];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ if (self.viewIfLoaded.window) [self showMessage:status]; });
+    });
+}
+
 - (void)exportImportedWallpaper:(id)sender {
     NSURL *directory = [NSURL fileURLWithPath:kAOWLibraryDir isDirectory:YES];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
