@@ -83,6 +83,13 @@ static void inspectLibrary(void) {
                 NSBundle *bundle = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/PosterBoardServices.framework"];
                 if (![bundle load]) _exit(50);
                 id service = [[NSClassFromString(@"PRSService") alloc] init];
+                SEL interfaceSelector = NSSelectorFromString(@"_serviceInterfaceWithError:");
+                if (![service respondsToSelector:interfaceSelector]) _exit(73);
+                NSError *connectionError = nil;
+                id (*getInterface)(id, SEL, NSError *__autoreleasing *) = (void *)[service methodForSelector:interfaceSelector];
+                id proxy = getInterface(service, interfaceSelector, &connectionError);
+                AOWRecord(@"connection", [NSString stringWithFormat:@"proxy=%d error=%@:%ld underlying=%@", proxy != nil, connectionError.domain ?: @"none", (long)connectionError.code, connectionError.userInfo[NSUnderlyingErrorKey] ?: @"none"]);
+                if (!proxy) _exit(74);
                 SEL fetch = NSSelectorFromString(@"fetchActivePosterConfiguration:");
                 if (![service respondsToSelector:fetch]) _exit(51);
                 SEL selected = NSSelectorFromString(@"fetchSelectedConfiguration:");
@@ -102,6 +109,7 @@ static void inspectLibrary(void) {
                         NSError *error = nil;
                         id (*query)(id, SEL, id, NSError *__autoreleasing *) = (void *)[service methodForSelector:queryRole];
                         id result = query(service, queryRole, *role, &error);
+                        AOWRecord(@"roleQuery", [NSString stringWithFormat:@"result=%d error=%@:%ld underlying=%@", result != nil, error.domain ?: @"none", (long)error.code, error.userInfo[NSUnderlyingErrorKey] ?: @"none"]);
                         if (result) _exit(65);
                         SEL list = NSSelectorFromString(@"fetchPosterConfigurations:");
                         if (![service respondsToSelector:list]) _exit(68);
