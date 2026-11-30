@@ -1,8 +1,13 @@
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
 
-@interface PSListController : UIViewController
-- (NSArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
+@interface PSViewController : UIViewController
+@end
+@interface PSListController : PSViewController {
+@protected
+    NSMutableArray *_specifiers;
+}
+- (NSMutableArray *)loadSpecifiersFromPlistName:(NSString *)name target:(id)target;
 - (void)reloadSpecifiers;
 @end
 
@@ -165,15 +170,13 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 @interface AOWRootListController : PSListController <PHPickerViewControllerDelegate>
 @end
 
-@implementation AOWRootListController {
-    NSArray *_aowSpecifiers;
-}
+@implementation AOWRootListController
 
 - (NSArray *)specifiers {
-    if (!_aowSpecifiers) {
-        _aowSpecifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
+    if (!_specifiers) {
+        _specifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
     }
-    return _aowSpecifiers;
+    return _specifiers;
 }
 
 - (void)selectPhotos:(id)sender {
