@@ -93,6 +93,7 @@ static int pingWorker(void) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--source-check")) return notify_post(AOW_DOMAIN ".source-check");
     if (argc == 2 && !strcmp(argv[1], "--read-library")) return notify_post(AOW_DOMAIN ".read-library");
     if (argc == 2 && !strcmp(argv[1], "--ping")) return pingWorker();
     @autoreleasepool {

@@ -22,7 +22,7 @@ static void handleApplyRequest(void) {
     CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
     CFPreferencesAppSynchronize(domain);
     NSDictionary *prefs = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
-    if (!prefs.count) { running = 0; alarm(15); return; }
+    if (!prefs.count) _exit(41); // No readable source settings. Never guess a source.
     AOWFetch(prefs, ^(UIImage *image) {
         dispatch_async(dispatch_get_main_queue(), ^{
             uint64_t current = 0;
@@ -78,6 +78,15 @@ static void inspectLibrary(void) {
         @autoreleasepool {
             const char *name = xpc_dictionary_get_string(event, "XPCEventName");
             if (!name) return;
+            if (!strcmp(name, "sourceCheck")) {
+                CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
+                CFPreferencesAppSynchronize(domain);
+                NSDictionary *prefs = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
+                if (!prefs.count) _exit(41);
+                alarm(100);
+                AOWFetch(prefs, ^(UIImage *image) { _exit(image ? 0 : 42); });
+                return;
+            }
             if (!strcmp(name, "applyRequest")) { handleApplyRequest(); return; }
             if (strcmp(name, "libraryProbe")) return;
             NSString *library = @"/var/mobile/Library/AutoOnlineWallpaper/Library";
