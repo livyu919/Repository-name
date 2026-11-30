@@ -323,9 +323,15 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
             CFRelease(remote);
             if (status != 0) message = [NSString stringWithFormat:@"图片服务通信失败（%d）。", (int)status];
             else {
-                BOOL ok = reply && CFDataGetLength(reply) == 1 && CFDataGetBytePtr(reply)[0] == 1;
-                if (apply) message = ok ? @"主屏幕壁纸接口返回成功。请回桌面核对图库图片。" : @"图片服务未能提交主屏幕壁纸。";
-                else message = ok ? @"图片服务已成功解码图库缩略图。" : @"图片服务未能解码缩略图。";
+                int code = reply && CFDataGetLength(reply) == 1 ? CFDataGetBytePtr(reply)[0] : -1;
+                switch (code) {
+                    case AOWSubmitted: message = apply ? @"主屏幕壁纸接口返回成功。请回桌面核对图库图片。" : @"图片服务已成功解码图库缩略图。"; break;
+                    case AOWImageInvalid: message = @"图片服务未获得可用图片。"; break;
+                    case AOWFrameworkUnavailable: message = @"图片已解码，后台服务加载壁纸框架失败。"; break;
+                    case AOWFunctionUnavailable: message = @"图片已解码，壁纸框架中找不到设置函数。"; break;
+                    case AOWSetterDeclined: message = @"图片已解码，系统主屏幕壁纸函数返回失败。"; break;
+                    default: message = @"图片服务返回了无法识别的结果。";
+                }
             }
             if (reply) CFRelease(reply);
             break;
