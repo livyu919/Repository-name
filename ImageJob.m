@@ -93,7 +93,19 @@ static void inspectLibrary(void) {
                     BOOL hasActive = active != nil;
                     void (^finish)(id) = ^(id choice) {
                         (void)[service class];
-                        _exit(60 + (hasActive ? 2 : 0) + (choice ? 1 : 0));
+                        if (hasActive || choice) _exit(60 + (hasActive ? 2 : 0) + (choice ? 1 : 0));
+                        // Ask the synchronous API inside this very job, before its
+                        // connection goes away. Do not rely on a second client.
+                        NSString * __unsafe_unretained const *role = (NSString * __unsafe_unretained const *)dlsym(RTLD_DEFAULT, "PRSPosterRoleLockScreen");
+                        SEL queryRole = NSSelectorFromString(@"fetchActivePosterForRole:error:");
+                        if (!role || !*role || ![service respondsToSelector:queryRole]) _exit(64);
+                        NSError *error = nil;
+                        id (*query)(id, SEL, id, NSError *__autoreleasing *) = (void *)[service methodForSelector:queryRole];
+                        id result = query(service, queryRole, *role, &error);
+                        if (result) _exit(65);
+                        if (!error) _exit(66);
+                        if ([error.domain isEqualToString:@"PRSService"] && error.code >= 0 && error.code < 32) _exit(80 + (int)error.code);
+                        _exit(67);
                     };
                     void (*query)(id, SEL, id) = (void *)[service methodForSelector:selected];
                     query(service, selected, finish);
