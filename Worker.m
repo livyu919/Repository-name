@@ -99,15 +99,31 @@ static void readLockState(int token) {
     });
 }
 
-int main(void) {
+// Register the reply listener before posting so a fast response is not lost.
+static int pingWorker(void) {
+    int replyToken;
+    if (notify_register_check(AOW_DOMAIN ".pong", &replyToken) != NOTIFY_STATUS_OK) return 2;
+    int changed = 0;
+    notify_check(replyToken, &changed);
+    if (notify_post(AOW_DOMAIN ".ping") != NOTIFY_STATUS_OK) return 3;
+    for (int i = 0; i < 50; ++i) {
+        usleep(100000);
+        if (notify_check(replyToken, &changed) == NOTIFY_STATUS_OK && changed) return 0;
+    }
+    return 4;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--ping")) return pingWorker();
     @autoreleasepool {
         NSOperatingSystemVersion v = NSProcessInfo.processInfo.operatingSystemVersion;
         if (v.majorVersion != 17 || v.minorVersion > 3 || (v.minorVersion == 3 && v.patchVersion > 1)) return 0;
         logger = os_log_create(AOW_DOMAIN, "wallpaper");
         os_log(logger, "ApelinLoaded %{public}s", APELIN_BUILD_ID);
         dispatch_async(dispatch_get_main_queue(), ^{
-            reloadSettings();
             int token;
+            notify_register_dispatch(AOW_DOMAIN ".ping", &token, dispatch_get_main_queue(), ^(int t){ notify_post(AOW_DOMAIN ".pong"); });
+            reloadSettings();
             if (notify_register_dispatch("com.apple.springboard.lockstate", &token, dispatch_get_main_queue(), ^(int t){ readLockState(t); }) == NOTIFY_STATUS_OK) readLockState(token);
             else os_log_error(logger, "Could not subscribe to lockstate");
             uint32_t status = notify_register_dispatch(AOW_DOMAIN ".triggernow", &token, dispatch_get_main_queue(), ^(int t){
