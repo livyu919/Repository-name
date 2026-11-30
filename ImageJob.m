@@ -79,6 +79,20 @@ static void inspectLibrary(void) {
         @autoreleasepool {
             const char *name = xpc_dictionary_get_string(event, "XPCEventName");
             if (!name) return;
+            if (!strcmp(name, "activeCheck")) {
+                NSBundle *bundle = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/PosterBoardServices.framework"];
+                if (![bundle load]) _exit(50);
+                id service = [[NSClassFromString(@"PRSService") alloc] init];
+                SEL fetch = NSSelectorFromString(@"fetchActivePosterConfiguration:");
+                if (![service respondsToSelector:fetch]) _exit(51);
+                void (^reply)(id) = ^(id configuration) {
+                    (void)[service class]; // Keep the connection alive through the reply.
+                    _exit(configuration ? 0 : 52);
+                };
+                void (*invoke)(id, SEL, id) = (void *)[service methodForSelector:fetch];
+                invoke(service, fetch, reply);
+                return;
+            }
             if (!strcmp(name, "sourceCheck")) {
                 CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
                 CFPreferencesAppSynchronize(domain);

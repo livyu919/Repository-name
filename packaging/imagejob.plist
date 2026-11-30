@@ -6,6 +6,7 @@
 <key>UserName</key><string>mobile</string>
 <key>MachServices</key><dict><key>com.user.autoonlinewallpaper.imageprobe</key><true/></dict>
 <key>LaunchEvents</key><dict><key>com.apple.notifyd.matching</key><dict>
+<key>activeCheck</key><dict><key>Notification</key><string>com.user.autoonlinewallpaper.active-check</string></dict>
 <key>sourceCheck</key><dict><key>Notification</key><string>com.user.autoonlinewallpaper.source-check</string></dict>
 <key>applyRequest</key><dict><key>Notification</key><string>com.user.autoonlinewallpaper.apply-request</string></dict>
 <key>libraryProbe</key><dict><key>Notification</key><string>com.user.autoonlinewallpaper.read-library</string></dict>
