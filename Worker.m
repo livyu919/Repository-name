@@ -1,4 +1,4 @@
-#import <Foundation/Foundation.h>
+#import "JobTrace.h"
 #import <mach-o/dyld.h>
 #import <spawn.h>
 #import <sys/wait.h>
@@ -49,6 +49,7 @@ static void changeWallpaper(BOOL fromUnlock) {
     char *args[] = { (char *)path, mask, NULL };
     pid_t child;
     int error = posix_spawn(&child, path, NULL, NULL, args, *_NSGetEnviron());
+    AOWRecord(@"spawn", error ? [NSString stringWithFormat:@"errno %d", error] : [NSString stringWithFormat:@"child %d", child]);
     if (error) { os_log_error(logger, "Image job spawn failed: %d", error); return; }
     busy = YES;
     jobPID = child;
@@ -62,6 +63,7 @@ static void changeWallpaper(BOOL fromUnlock) {
         jobMonitor = nil;
         jobPID = 0;
         busy = NO;
+        AOWRecord(@"exit", [NSString stringWithFormat:@"child %d status %d", child, status]);
         os_log(logger, "Image job finished status=%{public}d", status);
     });
     dispatch_resume(jobMonitor);
