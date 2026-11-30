@@ -9,4 +9,4 @@ Description: Unlock-triggered automatic wallpaper changer for RootHide
 Maintainer: user
 Author: user
 Section: Tweaks
-Depends: firmware (>= 15.0), ellekit | mobilesubstrate, preferenceloader
+Depends: firmware (>= 17.0), firmware (<= 17.3.1), ellekit | mobilesubstrate, preferenceloader

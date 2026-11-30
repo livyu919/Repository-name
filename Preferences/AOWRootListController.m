@@ -165,15 +165,15 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 @interface AOWRootListController : PSListController <PHPickerViewControllerDelegate>
 @end
 
-@implementation AOWRootListController
+@implementation AOWRootListController {
+    NSArray *_aowSpecifiers;
+}
 
 - (NSArray *)specifiers {
-    NSArray *s = [super valueForKey:@"specifiers"];
-    if (!s) {
-        s = [self loadSpecifiersFromPlistName:@"Root" target:self];
-        [self setValue:s forKey:@"specifiers"];
+    if (!_aowSpecifiers) {
+        _aowSpecifiers = [self loadSpecifiersFromPlistName:@"Root" target:self];
     }
-    return s;
+    return _aowSpecifiers;
 }
 
 - (void)selectPhotos:(id)sender {
