@@ -6,7 +6,34 @@
 typedef struct _xpc_object_s *AOWEvent;
 extern void xpc_set_event_stream_handler(const char *, dispatch_queue_t, void (^)(AOWEvent));
 
+#import <notify.h>
+extern const char *xpc_dictionary_get_string(AOWEvent, const char *);
 #import "ImageProbe.h"
+
+static void handleApplyRequest(void) {
+    static int token = -1;
+    static uint64_t running;
+    if (token < 0 && notify_register_check("com.user.autoonlinewallpaper.apply-request", &token)) return;
+    uint64_t request = 0;
+    if (notify_get_state(token, &request) || !(request & 3) || request == running) return;
+    if (running) return; // Completion picks up the latest pending request.
+    running = request;
+    alarm(100);
+    CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
+    CFPreferencesAppSynchronize(domain);
+    NSDictionary *prefs = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
+    if (!prefs.count) { running = 0; alarm(15); return; }
+    AOWFetch(prefs, ^(UIImage *image) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            uint64_t current = 0;
+            notify_get_state(token, &current);
+            running = 0;
+            alarm(15);
+            if (current != request) { if (current) handleApplyRequest(); return; }
+            if (image) AOWApplyDetailed(image, request & 1, (request & 2) != 0);
+        });
+    });
+}
 static CFDataRef inspectPreview(CFMessagePortRef port, SInt32 message, CFDataRef data, void *info) {
     @autoreleasepool {
         if (message == 3) {
@@ -49,6 +76,10 @@ static void inspectLibrary(void) {
     alarm(15);
     xpc_set_event_stream_handler("com.apple.notifyd.matching", dispatch_get_main_queue(), ^(AOWEvent event) {
         @autoreleasepool {
+            const char *name = xpc_dictionary_get_string(event, "XPCEventName");
+            if (!name) return;
+            if (!strcmp(name, "applyRequest")) { handleApplyRequest(); return; }
+            if (strcmp(name, "libraryProbe")) return;
             NSString *library = @"/var/mobile/Library/AutoOnlineWallpaper/Library";
             NSError *error = nil;
             NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:library error:&error];

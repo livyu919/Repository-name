@@ -164,7 +164,7 @@ static void AOWFetch(NSDictionary *prefs, void (^done)(UIImage *image)) {
             }
             UIImage *image = AOWLocalImage(settings[@"localPath"]);
             if (image) { done(image); return; }
-            AOWBing(done);
+            done(nil);
         } else if ([source isEqualToString:@"unsplash"]) {
             NSString *key = AOWSourceString(settings[@"apiKey"]);
             if (!key.length || [key rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) { done(nil); return; }

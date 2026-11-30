@@ -7,10 +7,10 @@
 #import <notify.h>
 #import <unistd.h>
 #import <os/log.h>
-static pid_t jobPID;
-static dispatch_source_t jobMonitor;
+#define AOW_REQUEST "com.user.autoonlinewallpaper.apply-request"
+static int requestToken = -1;
 static void cancelImageJob(void) {
-    if (jobPID > 0) kill(jobPID, SIGTERM);
+    if (requestToken >= 0) notify_set_state(requestToken, 0);
 }
 
 #ifndef APELIN_BUILD_ID
@@ -40,33 +40,12 @@ static void changeWallpaper(BOOL fromUnlock) {
     if (busy || !enabled(@"enable") || (!enabled(@"lockScreen") && !enabled(@"homeScreen"))) return;
     NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
     if (fromUnlock && (locked || !enabled(@"unlockEnable") || now - lastStart < seconds(@"unlockCooldown", 5, 3, 120))) return;
-    char executable[PATH_MAX];
-    uint32_t size = sizeof(executable);
-    if (_NSGetExecutablePath(executable, &size)) return;
-    NSString *directory = @(executable).stringByDeletingLastPathComponent;
-    const char *path = [directory stringByAppendingPathComponent:@"aow-image-job"].fileSystemRepresentation;
-    char mask[] = { '0' + enabled(@"lockScreen") + 2 * enabled(@"homeScreen"), 0 };
-    char *args[] = { (char *)path, mask, NULL };
-    pid_t child;
-    int error = posix_spawn(&child, path, NULL, NULL, args, *_NSGetEnviron());
-    AOWRecord(@"spawn", error ? [NSString stringWithFormat:@"errno %d", error] : [NSString stringWithFormat:@"child %d", child]);
-    if (error) { os_log_error(logger, "Image job spawn failed: %d", error); return; }
-    busy = YES;
-    jobPID = child;
+    if (requestToken < 0 && notify_register_check(AOW_REQUEST, &requestToken) != NOTIFY_STATUS_OK) return;
+    uint64_t mask = enabled(@"lockScreen") + 2 * enabled(@"homeScreen");
+    uint64_t request = ((uint64_t)(now * 1000000) << 2) | mask;
+    if (notify_set_state(requestToken, request) || notify_post(AOW_REQUEST)) { cancelImageJob(); return; }
     lastStart = now;
-    os_log(logger, "Image job started pid=%d unlock=%d", child, fromUnlock);
-    jobMonitor = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, child, DISPATCH_PROC_EXIT, dispatch_get_main_queue());
-    dispatch_source_set_event_handler(jobMonitor, ^{
-        int status = 0;
-        while (waitpid(child, &status, 0) < 0 && errno == EINTR) {}
-        dispatch_source_cancel(jobMonitor);
-        jobMonitor = nil;
-        jobPID = 0;
-        busy = NO;
-        AOWRecord(@"exit", [NSString stringWithFormat:@"child %d status %d", child, status]);
-        os_log(logger, "Image job finished status=%{public}d", status);
-    });
-    dispatch_resume(jobMonitor);
+    os_log(logger, "Posted image request unlock=%d", fromUnlock);
 }
 
 static void reloadSettings(void) {
