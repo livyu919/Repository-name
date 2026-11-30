@@ -270,6 +270,11 @@
 		</dict>
 		<dict>
 			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>导出一张图库壁纸</string>
+			<key>action</key><string>exportImportedWallpaper:</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
 			<key>label</key><string>验证单张图片</string>
 			<key>action</key><string>verifyImportedPreview:</string>
 		</dict>

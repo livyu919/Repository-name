@@ -284,6 +284,30 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     });
 }
 
+- (void)exportImportedWallpaper:(id)sender {
+    NSURL *directory = [NSURL fileURLWithPath:kAOWLibraryDir isDirectory:YES];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSArray *files = [NSFileManager.defaultManager contentsOfDirectoryAtURL:directory includingPropertiesForKeys:@[NSURLIsRegularFileKey] options:NSDirectoryEnumerationSkipsHiddenFiles error:nil];
+        NSURL *selection = nil;
+        for (NSURL *file in files) {
+            NSNumber *regular = nil;
+            [file getResourceValue:&regular forKey:NSURLIsRegularFileKey error:nil];
+            if (!regular.boolValue) continue;
+            CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)file, NULL);
+            if (!source) continue;
+            BOOL valid = CGImageSourceGetCount(source) > 0;
+            CFRelease(source);
+            if (valid) { selection = file; break; }
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!self.viewIfLoaded.window) return;
+            if (!selection) { [self showMessage:@"没有找到可导出的图库图片。"]; return; }
+            UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForExportingURLs:@[selection] asCopy:YES];
+            [self presentViewController:picker animated:YES completion:nil];
+        });
+    });
+}
+
 - (void)verifyImportedPreview:(id)sender {
     [self sendImportedPreviewToHome:NO];
 }
