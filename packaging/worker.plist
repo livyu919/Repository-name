@@ -8,6 +8,8 @@
 <key>JetsamMemoryLimit</key><integer>96</integer>
 </dict>
 <key>RunAtLoad</key><true/>
-<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+<!-- Lock-state notifications are only delivered while the observer is alive. -->
+<key>KeepAlive</key><true/>
+<key>EnablePressuredExit</key><false/>
 <key>ThrottleInterval</key><integer>30</integer>
 </dict></plist>
