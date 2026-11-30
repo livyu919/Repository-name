@@ -14,11 +14,14 @@ mkdir "${stage:?}/package" "${stage:?}/work"
 root="$stage/package"
 lib="$root$APELIN_PREFIX/Library"
 prefs=AutoOnlineWallpaperPrefs
-tweak=AutoOnlineWallpaper
 bundle="$lib/PreferenceBundles/$prefs.bundle"
-dylibs="$lib/MobileSubstrate/DynamicLibraries"
-mkdir -p "$root/DEBIAN" "$bundle" "$dylibs"
-cp -R layout/Library/. "${lib:?}/"
+mkdir -p "$root/DEBIAN" "$bundle" "$lib/LaunchDaemons" "$root$APELIN_PREFIX/usr/libexec"
+cp -R layout/Library/PreferenceLoader "${lib:?}/"
+sed "s|@PREFIX@|$APELIN_PREFIX|g" packaging/worker.plist > "$lib/LaunchDaemons/com.user.autoonlinewallpaper.worker.plist"
+for hook in postinst prerm; do
+    sed "s|@PREFIX@|$APELIN_PREFIX|g" "packaging/$hook" > "$root/DEBIAN/$hook"
+    chmod 755 "$root/DEBIAN/$hook"
+done
 cp Preferences/Resources/*.plist "${bundle:?}/"
 cp layout/Library/PreferenceLoader/Preferences/AutoOnlineWallpaper.png "${bundle:?}/"
 sed "s/^Architecture:.*/Architecture: $APELIN_ARCHITECTURE/" control > "$root/DEBIAN/control"
@@ -31,15 +34,15 @@ case "${APELIN_CONFIGURATION:?}" in
     *) exit 1 ;;
 esac
 for arch in $archs; do
-    clang -arch "$arch" "$@" -fobjc-arc -dynamiclib -D"$macro=1" \
+    clang -arch "$arch" "$@" -fobjc-arc -D"$macro=1" \
         "-DAPELIN_BUILD_ID=\"$APELIN_BUILD_ID\"" "-DAPELIN_PACKAGE_ID=\"${pkgid:?}\"" \
-        "$APELIN_PROJECT_ROOT/Tweak.m" -framework UIKit -framework Foundation \
-        -framework CoreFoundation -framework CoreGraphics -framework ImageIO -install_name "@rpath/$tweak.dylib" -o "tweak.$arch"
+        "$APELIN_PROJECT_ROOT/Worker.m" -framework UIKit -framework Foundation \
+        -framework CoreFoundation -framework CoreGraphics -framework ImageIO -o "worker.$arch"
     clang -arch "$arch" "$@" -fobjc-arc -bundle -F"$SDKROOT/System/Library/PrivateFrameworks" -framework Preferences \
         "$APELIN_PROJECT_ROOT/Preferences/AOWRootListController.m" -framework UIKit \
         -framework Foundation -framework CoreFoundation -framework PhotosUI -o "prefs.$arch"
 done
-for product in tweak prefs; do
+for product in worker prefs; do
     if [ "$archs" = arm64e ]; then
         cp "$product.arm64e" "${product:?}"
     else
@@ -47,6 +50,6 @@ for product in tweak prefs; do
     fi
     ldid -S "$product"
 done
-install -m 755 tweak "${dylibs:?}/$tweak.dylib"
+install -m 755 worker "${root:?}$APELIN_PREFIX/usr/libexec/aow-worker"
 install -m 755 prefs "${bundle:?}/$prefs"
 dpkg-deb --root-owner-group -b "${root:?}" "${APELIN_PACKAGE_DIR:?}/"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>Label</key><string>com.user.autoonlinewallpaper.worker</string>
+<key>Program</key><string>@PREFIX@/usr/libexec/aow-worker</string>
+<key>UserName</key><string>mobile</string>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+<key>ThrottleInterval</key><integer>30</integer>
+</dict></plist>

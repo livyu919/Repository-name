@@ -1,9 +1,7 @@
 # 构建与验证
 
-Apelin 工作区使用 `apelin_project_build` 执行 `scripts/build-apelin.sh`。新导入工作区时，在本机 `apelin-project.json` 中设置 `external.script` 为 `scripts/build-apelin.sh`，`external.interpreter` 为 `sh`。脚本从 Apelin 接收 SDK、目标架构、安装前缀和包输出目录。
+Apelin 工作区通过 `apelin_project_build` 运行 `scripts/build-apelin.sh`。新导入时设置 `external.script` 为该路径，`external.interpreter` 为 `sh`。用 `sh -n scripts/build-apelin.sh` 检查脚本。
 
-插件入口是 `Tweak.m`，依赖 UIKit、Foundation、CoreFoundation 和 ImageIO。过滤器位于 `layout/Library/MobileSubstrate/DynamicLibraries/AutoOnlineWallpaper.plist`，目标进程是 SpringBoard。维护 Theos 构建时同步更新根目录 Makefile 的入口、框架和部署版本。
+`Worker.m` 是 mobile 身份的 launchd 服务入口，用 UIKit、Foundation、CoreFoundation、CoreGraphics 和 ImageIO 处理解锁、定时及手动请求。包只安装服务、设置面板及 PreferenceLoader 入口。不要把旧 SpringBoard 注入组件加入包。`packaging/` 提供服务描述及安装卸载脚本。
 
-设置面板由 `Preferences/AOWRootListController.m` 与 `Preferences/Resources/` 构成。保留 PreferenceLoader 入口和图标，以及现有设置域 `com.user.autoonlinewallpaper` 和 Darwin 通知名。
-
-使用 `sh -n scripts/build-apelin.sh` 检查脚本语法。构建时按目标选择 roothide 或 rootless。脚本对插件和面板签名，取 `control` 的包信息并写入目标架构，产出一个 deb。验证安装后行为时，先用该构建的 ID 确认 SpringBoard 加载标记，再在系统设置打开“锁屏画报”，分别检查面板显示、立即更换与解锁触发。
+测试设备上先验证服务启动及手动换图时桌面响应，再验证解锁和定时触发。用日志区分请求和错误，用可见壁纸及滑动行为验证结果。设置域是 `com.user.autoonlinewallpaper`。

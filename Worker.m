@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <notify.h>
+#import <unistd.h>
 #import <os/log.h>
 #import "AOWSource.h"
 #import "AOWApply.h"
@@ -40,7 +41,11 @@ static void changeWallpaper(BOOL fromUnlock) {
             busy = NO;
             if (ticket != generation || !enabled(@"enable")) return;
             if (!image) { os_log_error(logger, "Wallpaper download or decode failed"); return; }
-            if (AOWApply(image, enabled(@"lockScreen"), enabled(@"homeScreen"))) os_log(logger, "Wallpaper request submitted");
+            // Bound a stalled private API call to this worker's lifetime.
+            alarm(20);
+            BOOL submitted = AOWApply(image, enabled(@"lockScreen"), enabled(@"homeScreen"));
+            alarm(0);
+            if (submitted) os_log(logger, "Wallpaper request submitted");
             else os_log_error(logger, "Wallpaper interface unavailable or request failed");
         });
     });
@@ -75,10 +80,10 @@ static void readLockState(int token) {
     });
 }
 
-__attribute__((constructor)) static void AOWStart(void) {
+int main(void) {
     @autoreleasepool {
         NSOperatingSystemVersion v = NSProcessInfo.processInfo.operatingSystemVersion;
-        if (v.majorVersion != 17 || v.minorVersion > 3 || (v.minorVersion == 3 && v.patchVersion > 1)) return;
+        if (v.majorVersion != 17 || v.minorVersion > 3 || (v.minorVersion == 3 && v.patchVersion > 1)) return 0;
         logger = os_log_create(AOW_DOMAIN, "wallpaper");
         os_log(logger, "ApelinLoaded %{public}s", APELIN_BUILD_ID);
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -90,4 +95,6 @@ __attribute__((constructor)) static void AOWStart(void) {
             notify_register_dispatch(AOW_DOMAIN ".settingschanged", &token, dispatch_get_main_queue(), ^(int t){ reloadSettings(); });
         });
     }
+    CFRunLoopRun();
+    return 0;
 }
