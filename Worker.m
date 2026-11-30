@@ -110,7 +110,11 @@ int main(void) {
             int token;
             if (notify_register_dispatch("com.apple.springboard.lockstate", &token, dispatch_get_main_queue(), ^(int t){ readLockState(t); }) == NOTIFY_STATUS_OK) readLockState(token);
             else os_log_error(logger, "Could not subscribe to lockstate");
-            notify_register_dispatch(AOW_DOMAIN ".triggernow", &token, dispatch_get_main_queue(), ^(int t){ changeWallpaper(NO); });
+            uint32_t status = notify_register_dispatch(AOW_DOMAIN ".triggernow", &token, dispatch_get_main_queue(), ^(int t){
+                AOWRecord(@"manual", [NSString stringWithFormat:@"received busy=%d enabled=%d lock=%d home=%d", busy, enabled(@"enable"), enabled(@"lockScreen"), enabled(@"homeScreen")]);
+                changeWallpaper(NO);
+            });
+            AOWRecord(@"listener", [NSString stringWithFormat:@"registration %u", status]);
             notify_register_dispatch(AOW_DOMAIN ".settingschanged", &token, dispatch_get_main_queue(), ^(int t){ reloadSettings(); });
         });
     }
