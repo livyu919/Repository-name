@@ -85,9 +85,18 @@ static void inspectLibrary(void) {
                 id service = [[NSClassFromString(@"PRSService") alloc] init];
                 SEL fetch = NSSelectorFromString(@"fetchActivePosterConfiguration:");
                 if (![service respondsToSelector:fetch]) _exit(51);
-                void (^reply)(id) = ^(id configuration) {
-                    (void)[service class]; // Keep the connection alive through the reply.
-                    _exit(configuration ? 0 : 52);
+                SEL selected = NSSelectorFromString(@"fetchSelectedConfiguration:");
+                if (![service respondsToSelector:selected]) _exit(53);
+                // Observe only the first (configuration) argument. Do not assume
+                // undocumented additional callback arguments are NSError objects.
+                void (^reply)(id) = ^(id active) {
+                    BOOL hasActive = active != nil;
+                    void (^finish)(id) = ^(id choice) {
+                        (void)[service class];
+                        _exit(60 + (hasActive ? 2 : 0) + (choice ? 1 : 0));
+                    };
+                    void (*query)(id, SEL, id) = (void *)[service methodForSelector:selected];
+                    query(service, selected, finish);
                 };
                 void (*invoke)(id, SEL, id) = (void *)[service methodForSelector:fetch];
                 invoke(service, fetch, reply);
