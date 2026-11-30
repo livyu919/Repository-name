@@ -12,6 +12,8 @@
 		<string>AOWRootListController</string>
 		<key>icon</key>
 		<string>AutoOnlineWallpaper.png</string>
+		<key>isController</key>
+		<true/>
 		<key>label</key>
 		<string>锁屏画报</string>
 	</dict>
