@@ -5,8 +5,7 @@
 <key>UserName</key><string>mobile</string>
 <!-- Image decoding and wallpaper IPC exceed the default 6 MiB daemon budget. -->
 <key>JetsamProperties</key><dict>
-<key>MemoryLimit</key><integer>96</integer>
-<key>MemoryLimitInactive</key><integer>96</integer>
+<key>JetsamMemoryLimit</key><integer>96</integer>
 </dict>
 <key>RunAtLoad</key><true/>
 <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
