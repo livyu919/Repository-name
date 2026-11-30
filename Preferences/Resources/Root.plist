@@ -270,6 +270,11 @@
 		</dict>
 		<dict>
 			<key>cell</key><string>PSButtonCell</string>
+			<key>label</key><string>验证单张图片</string>
+			<key>action</key><string>verifyImportedPreview:</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSButtonCell</string>
 			<key>label</key><string>测试：将主屏幕换为插件图标</string>
 			<key>action</key><string>testLocalWallpaper:</string>
 		</dict>

@@ -42,7 +42,7 @@ for arch in $archs; do
         -framework CoreFoundation -framework CoreGraphics -framework ImageIO -o "imagejob.$arch"
     clang -arch "$arch" "$@" -fobjc-arc -bundle -F"$SDKROOT/System/Library/PrivateFrameworks" -framework Preferences \
         "$APELIN_PROJECT_ROOT/Preferences/AOWRootListController.m" -framework UIKit \
-        -framework Foundation -framework CoreFoundation -framework PhotosUI -o "prefs.$arch"
+        -framework Foundation -framework CoreFoundation -framework PhotosUI -framework ImageIO -framework CoreGraphics -o "prefs.$arch"
 done
 for product in worker imagejob prefs; do
     if [ "$archs" = arm64e ]; then

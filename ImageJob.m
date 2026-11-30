@@ -6,7 +6,26 @@
 typedef struct _xpc_object_s *AOWEvent;
 extern void xpc_set_event_stream_handler(const char *, dispatch_queue_t, void (^)(AOWEvent));
 
+#import "ImageProbe.h"
+static CFDataRef inspectPreview(CFMessagePortRef port, SInt32 message, CFDataRef data, void *info) {
+    @autoreleasepool {
+        BOOL ok = NO;
+        if (message == 1 && data && CFDataGetLength(data) <= AOWProbeLimit) {
+            CGImageSourceRef source = CGImageSourceCreateWithData(data, NULL);
+            if (source) {
+                NSDictionary *opts = @{(__bridge id)kCGImageSourceThumbnailMaxPixelSize:@256, (__bridge id)kCGImageSourceCreateThumbnailFromImageAlways:@YES, (__bridge id)kCGImageSourceShouldCacheImmediately:@YES};
+                CGImageRef img = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)opts);
+                if (img) { ok = YES; CGImageRelease(img); }
+                CFRelease(source);
+            }
+        }
+        uint8_t result = ok;
+        return CFDataCreate(NULL, &result, 1);
+    }
+}
 static void inspectLibrary(void) {
+    CFMessagePortRef port = CFMessagePortCreateLocal(NULL, AOWProbePort, inspectPreview, NULL, NULL);
+    if (port) CFMessagePortSetDispatchQueue(port, dispatch_get_main_queue());
     alarm(15);
     xpc_set_event_stream_handler("com.apple.notifyd.matching", dispatch_get_main_queue(), ^(AOWEvent event) {
         @autoreleasepool {

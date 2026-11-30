@@ -1,6 +1,8 @@
 #import <UIKit/UIKit.h>
 #import <PhotosUI/PhotosUI.h>
 #import <os/log.h>
+#import "../ImageProbe.h"
+#import <ImageIO/ImageIO.h>
 #import "../AOWApply.h"
 
 @interface PSViewController : UIViewController
@@ -279,6 +281,35 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
             pending = NO;
             if (self.viewIfLoaded.window) [self showMessage:!image ? @"本地测试图读取失败。" : ok ? @"接口返回成功。请回主屏幕核对壁纸是否变成插件图标。" : @"壁纸接口不可用或拒绝了请求。"];
         });
+    });
+}
+
+- (void)verifyImportedPreview:(id)sender {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSString *message = @"未能从插件图库生成缩略图。";
+        NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:kAOWLibraryDir error:nil];
+        for (NSString *name in names) {
+            NSURL *url = [NSURL fileURLWithPath:[kAOWLibraryDir stringByAppendingPathComponent:name]];
+            CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)url, NULL);
+            if (!source) continue;
+            NSDictionary *opts = @{(__bridge id)kCGImageSourceThumbnailMaxPixelSize:@256, (__bridge id)kCGImageSourceCreateThumbnailFromImageAlways:@YES};
+            CGImageRef thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)opts);
+            CFRelease(source);
+            if (!thumb) continue;
+            NSData *jpeg = UIImageJPEGRepresentation([UIImage imageWithCGImage:thumb], 0.8);
+            CGImageRelease(thumb);
+            if (!jpeg.length || jpeg.length > AOWProbeLimit) continue;
+            CFMessagePortRef remote = CFMessagePortCreateRemote(NULL, AOWProbePort);
+            if (!remote) { message = @"已生成缩略图，未找到图片服务端口。"; break; }
+            CFDataRef reply = NULL;
+            SInt32 status = CFMessagePortSendRequest(remote, 1, (__bridge CFDataRef)jpeg, 2, 5, kCFRunLoopDefaultMode, &reply);
+            CFRelease(remote);
+            if (status != 0) message = [NSString stringWithFormat:@"图片服务通信失败（%d）。", (int)status];
+            else message = reply && CFDataGetLength(reply) == 1 && CFDataGetBytePtr(reply)[0] == 1 ? @"图片服务已成功解码图库缩略图。" : @"图片服务未能解码缩略图。";
+            if (reply) CFRelease(reply);
+            break;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ if (self.viewIfLoaded.window) [self showMessage:message]; });
     });
 }
 

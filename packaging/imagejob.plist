@@ -4,6 +4,7 @@
 <key>Program</key><string>@PREFIX@/usr/libexec/aow-image-job</string>
 <key>ProgramArguments</key><array><string>aow-image-job</string><string>--read-library</string></array>
 <key>UserName</key><string>mobile</string>
+<key>MachServices</key><dict><key>com.user.autoonlinewallpaper.imageprobe</key><true/></dict>
 <key>LaunchEvents</key><dict><key>com.apple.notifyd.matching</key><dict>
 <key>libraryProbe</key><dict><key>Notification</key><string>com.user.autoonlinewallpaper.read-library</string></dict>
 </dict></dict>
