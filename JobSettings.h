@@ -5,18 +5,23 @@
 #import <stdlib.h>
 
 // Both package helpers are installed under <bootstrap>/usr/libexec.
-static NSDictionary *AOWJobSettings(void) {
+static NSString *AOWInstalledPath(NSString *relativePath) {
     char executable[PATH_MAX], resolved[PATH_MAX];
     uint32_t size = sizeof(executable);
     if (!_NSGetExecutablePath(executable, &size) && realpath(executable, resolved)) {
         NSString *directory = @(resolved).stringByDeletingLastPathComponent;
         if ([directory hasSuffix:@"/usr/libexec"]) {
             NSString *root = directory.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
-            NSString *path = [root stringByAppendingPathComponent:@"var/mobile/Library/Preferences/com.user.autoonlinewallpaper.plist"];
-            NSDictionary *stored = [NSDictionary dictionaryWithContentsOfFile:path];
-            if (stored.count) return stored;
+            return [root stringByAppendingPathComponent:relativePath];
         }
     }
+    return nil;
+}
+
+static NSDictionary *AOWJobSettings(void) {
+    NSString *path = AOWInstalledPath(@"var/mobile/Library/Preferences/com.user.autoonlinewallpaper.plist");
+    NSDictionary *stored = path ? [NSDictionary dictionaryWithContentsOfFile:path] : nil;
+    if (stored.count) return stored;
     CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
     CFPreferencesAppSynchronize(domain);
     return CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));

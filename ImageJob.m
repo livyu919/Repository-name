@@ -90,7 +90,8 @@ static void inspectLibrary(void) {
             }
             if (!strcmp(name, "applyRequest")) { handleApplyRequest(); return; }
             if (strcmp(name, "libraryProbe")) return;
-            NSString *library = @"/var/mobile/Library/AutoOnlineWallpaper/Library";
+            NSString *library = AOWInstalledPath(@"var/mobile/Library/AutoOnlineWallpaper/Library");
+            if (!library) _exit(7);
             NSError *error = nil;
             NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:library error:&error];
             if (!names) {
