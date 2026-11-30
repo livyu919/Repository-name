@@ -10,11 +10,14 @@ static void inspectLibrary(void) {
     alarm(15);
     xpc_set_event_stream_handler("com.apple.notifyd.matching", dispatch_get_main_queue(), ^(AOWEvent event) {
         @autoreleasepool {
-            CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
-            CFPreferencesAppSynchronize(domain);
-            id paths = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("libraryPaths"), domain));
-            if (![paths isKindOfClass:NSArray.class] || ![paths count]) _exit(5);
-            _exit(AOWLocalImage([paths firstObject]) ? 0 : 6);
+            NSString *library = @"/var/mobile/Library/AutoOnlineWallpaper/Library";
+            NSError *error = nil;
+            NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:library error:&error];
+            if (error) _exit(7);
+            for (NSString *name in names) {
+                if (AOWLocalImage([library stringByAppendingPathComponent:name])) _exit(0);
+            }
+            _exit(names.count ? 6 : 5);
         }
     });
     dispatch_main();
