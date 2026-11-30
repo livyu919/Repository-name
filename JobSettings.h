@@ -21,6 +21,26 @@ static NSString *AOWInstalledPath(NSString *relativePath) {
 static NSDictionary *AOWJobSettings(void) {
     NSString *path = AOWInstalledPath(@"var/mobile/Library/Preferences/com.user.autoonlinewallpaper.plist");
     NSDictionary *stored = path ? [NSDictionary dictionaryWithContentsOfFile:path] : nil;
+    if ([stored[@"source"] isEqual:@"local"]) {
+        NSMutableDictionary *mapped = [stored mutableCopy];
+        NSString *library = @"/var/mobile/Library/AutoOnlineWallpaper/Library";
+        NSMutableArray *paths = [NSMutableArray array];
+        id selected = stored[@"libraryPaths"];
+        if ([selected isKindOfClass:NSArray.class]) [paths addObjectsFromArray:selected];
+        if ([stored[@"localPath"] isKindOfClass:NSString.class]) [paths addObject:stored[@"localPath"]];
+        NSMutableOrderedSet *resolved = [NSMutableOrderedSet orderedSet];
+        for (id item in paths) {
+            if (![item isKindOfClass:NSString.class]) continue;
+            NSString *candidate = item;
+            if ([[candidate stringByDeletingLastPathComponent] isEqual:library]) {
+                NSString *copy = AOWInstalledPath([candidate substringFromIndex:1]);
+                if (copy && [NSFileManager.defaultManager isReadableFileAtPath:copy]) [resolved addObject:copy];
+                else [resolved addObject:candidate];
+            } else [resolved addObject:candidate];
+        }
+        mapped[@"libraryPaths"] = resolved.array;
+        return mapped;
+    }
     if (stored.count) return stored;
     CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
     CFPreferencesAppSynchronize(domain);
