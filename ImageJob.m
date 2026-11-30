@@ -99,7 +99,15 @@ static void inspectLibrary(void) {
                         cause = cause.userInfo[NSUnderlyingErrorKey];
                     }
                     lastConnectionError = [chain.count ? [chain componentsJoinedByString:@" <- "] : @"no NSError supplied" copy];
-                    alarm(12); // Allow the diagnostic client to collect the reply.
+                    int token;
+                    if (notify_register_check("com.user.autoonlinewallpaper.connection-result", &token) == NOTIFY_STATUS_OK) {
+                        NSArray *domains = @[@"", @"PRSService", NSPOSIXErrorDomain, NSCocoaErrorDomain, NSMachErrorDomain];
+                        NSUInteger domain = [domains indexOfObject:connectionError.domain ?: @""];
+                        uint64_t state = ((uint64_t)(domain == NSNotFound ? 255 : domain + 1) << 32) | (uint32_t)connectionError.code;
+                        notify_set_state(token, state);
+                        notify_cancel(token);
+                    }
+                    alarm(12);
                     return;
                 }
                 SEL fetch = NSSelectorFromString(@"fetchActivePosterConfiguration:");

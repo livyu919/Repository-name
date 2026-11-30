@@ -93,6 +93,20 @@ static int pingWorker(void) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--connection-check")) {
+        int token;
+        if (notify_register_check(AOW_DOMAIN ".connection-result", &token)) return 2;
+        if (notify_set_state(token, 0) || notify_post(AOW_DOMAIN ".active-check")) return 3;
+        for (int i = 0; i < 100; ++i) {
+            uint64_t state = 0;
+            if (!notify_get_state(token, &state) && state) {
+                printf("domain-index=%u code=%d\n", (unsigned)(state >> 32), (int32_t)state);
+                return 0;
+            }
+            usleep(100000);
+        }
+        return 4;
+    }
     if (argc == 2 && !strcmp(argv[1], "--active-check")) return notify_post(AOW_DOMAIN ".active-check");
     if (argc == 2 && !strcmp(argv[1], "--source-check")) return notify_post(AOW_DOMAIN ".source-check");
     if (argc == 2 && !strcmp(argv[1], "--read-library")) return notify_post(AOW_DOMAIN ".read-library");
