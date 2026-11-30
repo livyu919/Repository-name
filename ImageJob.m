@@ -9,6 +9,24 @@ extern void xpc_set_event_stream_handler(const char *, dispatch_queue_t, void (^
 #import "ImageProbe.h"
 static CFDataRef inspectPreview(CFMessagePortRef port, SInt32 message, CFDataRef data, void *info) {
     @autoreleasepool {
+        if (message == 3) {
+            NSBundle *bundle = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/PosterBoardServices.framework"];
+            NSError *error = nil;
+            NSString *status = @"framework unavailable";
+            if ([bundle loadAndReturnError:&error]) {
+                id service = [[NSClassFromString(@"PRSService") alloc] init];
+                NSString * __unsafe_unretained const *role = (NSString * __unsafe_unretained const *)dlsym(RTLD_DEFAULT, "PRSPosterRoleLockScreen");
+                SEL query = NSSelectorFromString(@"fetchActivePosterForRole:error:");
+                status = @"query unavailable";
+                if (role && *role && [service respondsToSelector:query]) {
+                    id (*fetch)(id, SEL, id, NSError *__autoreleasing *) = (void *)[service methodForSelector:query];
+                    id active = fetch(service, query, *role, &error);
+                    status = active ? @"active configuration found" : @"active configuration unavailable";
+                }
+            }
+            if (error) status = [status stringByAppendingFormat:@" (%@ %ld: %@)", error.domain, (long)error.code, error.localizedDescription];
+            return CFBridgingRetain([status dataUsingEncoding:NSUTF8StringEncoding]);
+        }
         uint8_t result = AOWImageInvalid;
         if ((message == 1 || message == 2) && data && CFDataGetLength(data) <= AOWProbeLimit) {
             CGImageSourceRef source = CGImageSourceCreateWithData(data, NULL);
@@ -54,6 +72,16 @@ static void inspectLibrary(void) {
 int main(int argc, char **argv) {
     @autoreleasepool {
         if (argc != 2) return 2;
+        if (!strcmp(argv[1], "--query-active-poster")) {
+            CFMessagePortRef remote = CFMessagePortCreateRemote(NULL, AOWProbePort);
+            if (!remote) { puts("service unavailable"); return 3; }
+            CFDataRef reply = NULL;
+            SInt32 code = CFMessagePortSendRequest(remote, 3, NULL, 3, 8, kCFRunLoopDefaultMode, &reply);
+            CFRelease(remote);
+            if (code || !reply) { printf("service request failed %d\n", (int)code); return 4; }
+            fwrite(CFDataGetBytePtr(reply), 1, CFDataGetLength(reply), stdout);
+            puts(""); CFRelease(reply); return 0;
+        }
         if (!strcmp(argv[1], "--read-library")) inspectLibrary();
         int mask = atoi(argv[1]);
         if (mask < 1 || mask > 3) return 2;
