@@ -1,6 +1,6 @@
 Package: com.user.autoonlinewallpaper
 Name: 锁屏画报
-Version: 2.2.2~rc51~bg1
+Version: 2.2.2~rc51~bg2
 Architecture: iphoneos-arm64
 Description: Unlock-triggered automatic wallpaper changer for RootHide
  Runs the configured shortcut.

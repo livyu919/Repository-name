@@ -13,6 +13,27 @@ static id observer;
 static int replyToken;
 static uint64_t activeID, consumedID;
 static os_log_t logHandle;
+// Main queue only; expiry ends the assertion, never the runner or its busy state.
+static UIBackgroundTaskIdentifier backgroundTask;
+static NSTimeInterval requestStarted;
+static void endBackgroundTime(NSString *reason) {
+    if (backgroundTask == UIBackgroundTaskInvalid) return;
+    UIBackgroundTaskIdentifier task = backgroundTask;
+    backgroundTask = UIBackgroundTaskInvalid;
+    os_log(logHandle, "Background time ended reason=%{public}@ request=%llu elapsed=%.3f state=%ld",
+           reason, activeID, NSProcessInfo.processInfo.systemUptime - requestStarted,
+           (long)UIApplication.sharedApplication.applicationState);
+    [UIApplication.sharedApplication endBackgroundTask:task];
+}
+static void beginBackgroundTime(void) {
+    requestStarted = NSProcessInfo.processInfo.systemUptime;
+    backgroundTask = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"AOWShortcutCompletion" expirationHandler:^{
+        endBackgroundTime(@"expired");
+    }];
+    os_log(logHandle, "Background time requested granted=%d request=%llu state=%ld",
+           backgroundTask != UIBackgroundTaskInvalid, activeID,
+           (long)UIApplication.sharedApplication.applicationState);
+}
 
 static BOOL typeMatches(const char *type, char expected) {
     if (!type) return NO;
@@ -50,7 +71,11 @@ static void reply(uint64_t identifier, unsigned result) {
 static void finish(id sender, NSError *error, BOOL cancelled) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!client || sender != client) return;
+        os_log(logHandle, "Runner terminal request=%llu elapsed=%.3f cancelled=%d error=%d state=%ld",
+               activeID, NSProcessInfo.processInfo.systemUptime - requestStarted, cancelled, error != nil,
+               (long)UIApplication.sharedApplication.applicationState);
         reply(activeID, error || cancelled ? AOWBridgeFailed : AOWBridgeFinished);
+        endBackgroundTime(@"completed");
         client = nil; observer = nil; activeID = 0;
     });
 }
@@ -136,6 +161,7 @@ static void receive(int token) {
         client = prepare(name);
         if (!client) { reply(identifier, AOWBridgeRejected); return; }
         activeID = identifier;
+        beginBackgroundTime();
         observer = [AOWShortcutObserver new];
         ((void(*)(id,SEL,id))objc_msgSend)(client, NSSelectorFromString(@"setDelegate:"), observer);
         reply(identifier, AOWBridgeAccepted);
@@ -143,6 +169,7 @@ static void receive(int token) {
         ((void(*)(id,SEL))objc_msgSend)(client, NSSelectorFromString(@"start"));
     } @catch (NSException *exception) {
         os_log_error(logHandle, "Runner exception %{public}@ entered=%d", exception.name, entered);
+        endBackgroundTime(@"exception");
         if (!entered) { client = nil; observer = nil; activeID = 0; reply(identifier, AOWBridgeRejected); }
         // After entering start, outcome is unknown. Keep busy until a terminal callback.
     }
@@ -153,6 +180,7 @@ __attribute__((constructor)) static void initializeBridge(void) {
         logHandle = os_log_create("com.user.autoonlinewallpaper", "shortcuts-bridge");
         os_log(logHandle, "ApelinLoaded %{public}s", APELIN_BUILD_ID);
         dispatch_async(dispatch_get_main_queue(), ^{
+            backgroundTask = UIBackgroundTaskInvalid;
             if (notify_register_check(AOW_REPLY_NOTIFICATION, &replyToken) != NOTIFY_STATUS_OK) return;
             int token;
             notify_register_dispatch(AOW_RUN_NOTIFICATION, &token, dispatch_get_main_queue(), ^(int t){ receive(t); });
