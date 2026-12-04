@@ -8,7 +8,7 @@ int main(int argc, char **argv) {
    unsigned count=0; Class *classes=objc_copyClassList(&count);
    for(unsigned i=0;i<count;i++) {
     const char *name=class_getName(classes[i]);
-    if(strstr(name,"WF") == name && strstr(name,argv[2])) puts(name);
+    if(strstr(name,argv[2])) printf("%s [%s]\n",name,class_getImageName(classes[i]) ?: "unknown");
    }
    free(classes); return 0;
   }

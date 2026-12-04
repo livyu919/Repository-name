@@ -14,4 +14,11 @@ Observed results:
 4. Using the runner's start entry with runtime-verified WFWorkflowRunnerClientDelegate selectors returned a failure within one second: WFBackgroundShortcutRunnerErrorDomain code 0, cancelled NO. No started callback was received. The error contained no underlying cause.
 5. UI tree reads before and after test 4 showed Apelin. Wallpaper changes, transient foreground changes, and Dynamic Island appearance were not visually verified.
 
+Additional runtime inspection:
+
+- WFWorkflowRunnerClient's implementation image is VoiceShortcutClient.framework, not WorkflowKit.framework. Loading WorkflowKit loads this dependency too.
+- The runtime includes WFSpringBoardWorkflowRunnerClient, WFWidgetWorkflowRunnerClient and other entry-specific subclasses. Their existence does not establish that a standalone process may use them successfully.
+- WorkflowKit has no standalone executable at its conventional system path on this device; direct file disassembly there is unavailable. No error-producing instruction has yet been inspected.
+- A repeat start test with concurrent process-filtered live logging returned the same code 0; the log listener yielded no entries. This is not evidence that the system logged nothing elsewhere.
+
 Next investigation: identify the source of the background-runner error using concurrent live logs during a separately authorized execution test, or inspect the relevant framework implementation. Do not infer a missing entitlement from error code 0, guess private enum meanings, or integrate this route into the worker as working.
