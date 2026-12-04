@@ -12,7 +12,15 @@ int main(int argc,char **argv) { @autoreleasepool {
  if(![descriptorClass instancesRespondToSelector:initializer])return 4;
  id descriptor=((id(*)(id,SEL,id))objc_msgSend)([descriptorClass alloc],initializer,@(argv[1]));
  printf("named run descriptor: %s\n",descriptor?"created":"nil");
- // Do not guess presentation-mode enum values or start a runner here.
- return descriptor?0:5;
+ // Inspect the default request; do not submit it or guess enum meanings.
+ id request=[NSClassFromString(@"WFWorkflowRunRequest") new];
+ if(!request)return 7;
+ SEL modeSelector=NSSelectorFromString(@"presentationMode");
+ NSUInteger mode=((NSUInteger(*)(id,SEL))objc_msgSend)(request,modeSelector);
+ printf("default request created; presentation mode: %lu\n",(unsigned long)mode);
+ NSError *error=nil;
+ NSData *archive=[NSKeyedArchiver archivedDataWithRootObject:descriptor requiringSecureCoding:YES error:&error];
+ printf("descriptor secure encoding: %s\n",archive?"passed":"failed");
+ return descriptor && archive?0:5;
  } @catch(NSException *e) { printf("exception: %s\n",e.name.UTF8String); return 6; }
 } }
