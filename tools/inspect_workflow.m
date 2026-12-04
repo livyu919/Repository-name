@@ -12,6 +12,18 @@ int main(int argc, char **argv) {
    }
    free(classes); return 0;
   }
+  if(argc==3 && !strcmp(argv[1],"--protocol")) {
+   Protocol *p=objc_getProtocol(argv[2]);
+   printf("protocol %s: %s\n",argv[2],p?"present":"missing");
+   if(!p)return 2;
+   for(int required=0;required<2;required++) {
+    unsigned count=0;
+    struct objc_method_description *methods=protocol_copyMethodDescriptionList(p,required,YES,&count);
+    for(unsigned i=0;i<count;i++)printf("%s %s\n",sel_getName(methods[i].name),methods[i].types);
+    free(methods);
+   }
+   return 0;
+  }
   for (int i=1;i<argc;i++) {
    Class cls=NSClassFromString(@(argv[i]));
    printf("CLASS %s %s\n",argv[i],cls?"present":"missing");
