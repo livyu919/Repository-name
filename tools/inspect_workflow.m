@@ -4,6 +4,14 @@
 int main(int argc, char **argv) {
  @autoreleasepool {
   if (!dlopen("/System/Library/PrivateFrameworks/WorkflowKit.framework/WorkflowKit", RTLD_LAZY)) { puts("framework unavailable"); return 2; }
+  if(argc==3 && !strcmp(argv[1],"--find")) {
+   unsigned count=0; Class *classes=objc_copyClassList(&count);
+   for(unsigned i=0;i<count;i++) {
+    const char *name=class_getName(classes[i]);
+    if(strstr(name,"WF") == name && strstr(name,argv[2])) puts(name);
+   }
+   free(classes); return 0;
+  }
   for (int i=1;i<argc;i++) {
    Class cls=NSClassFromString(@(argv[i]));
    printf("CLASS %s %s\n",argv[i],cls?"present":"missing");
