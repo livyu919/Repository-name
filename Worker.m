@@ -32,6 +32,15 @@ static NSInteger seconds(NSString *key, NSInteger fallback, NSInteger min, NSInt
     return MIN(max, MAX(min, number));
 }
 
+@protocol AOWWorkspace
++ (id<AOWWorkspace>)defaultWorkspace;
+- (BOOL)openURL:(NSURL *)url withOptions:(NSDictionary *)options;
+@end
+static id<AOWWorkspace> workspace;
+static NSString *backgroundKey;
+// Latest submission: 0 pending first request, 1 accepted, 2 declined.
+static unsigned lastSubmission;
+
 static void changeWallpaper(BOOL fromUnlock) {
     if (busy || !enabled(@"enable")) return;
     NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
@@ -41,18 +50,20 @@ static void changeWallpaper(BOOL fromUnlock) {
         if (!lockKnown || locked || now - lastStart < 3) return;
         NSString *encoded = [name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
         NSString *url = [@"shortcuts://run-shortcut?name=" stringByAppendingString:encoded];
-        NSString *tool = AOWInstalledPath(@"usr/bin/uiopen");
-        if (!tool || access(tool.fileSystemRepresentation, X_OK)) { AOWRecord(@"shortcut", @"uiopen unavailable"); return; }
-        char *args[] = { "uiopen", "--url", (char *)url.UTF8String, NULL };
-        pid_t pid;
-        int err = posix_spawn(&pid, tool.fileSystemRepresentation, NULL, NULL, args, *_NSGetEnviron());
-        if (err) { AOWRecord(@"shortcut", [NSString stringWithFormat:@"launch error %d", err]); return; }
+        if (!workspace || !backgroundKey) {
+            AOWRecord(@"submission", @"background launch unavailable");
+            return;
+        }
         lastStart = now;
         busy = YES;
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-            int status = 0; pid_t result;
-            do { result = waitpid(pid, &status, 0); } while (result < 0 && errno == EINTR);
-            dispatch_async(dispatch_get_main_queue(), ^{ busy = NO; AOWRecord(@"shortcut", result > 0 && WIFEXITED(status) && !WEXITSTATUS(status) ? @"URL submitted" : @"URL launch failed"); });
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            BOOL accepted = [workspace openURL:[NSURL URLWithString:url] withOptions:@{backgroundKey: @YES}];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                busy = NO;
+                lastSubmission = accepted ? 1 : 2;
+                AOWRecord(@"submission", accepted ? @"background request accepted" : @"background request declined");
+                os_log(logger, "Shortcut URL accepted=%d", accepted);
+            });
         });
         return;
     }
@@ -96,7 +107,11 @@ static int pingWorker(void) {
     if (notify_post(AOW_DOMAIN ".ping") != NOTIFY_STATUS_OK) return 3;
     for (int i = 0; i < 50; ++i) {
         usleep(100000);
-        if (notify_check(replyToken, &changed) == NOTIFY_STATUS_OK && changed) return 0;
+        if (notify_check(replyToken, &changed) == NOTIFY_STATUS_OK && changed) {
+            uint64_t flags = 0;
+            if (notify_get_state(replyToken, &flags) == NOTIFY_STATUS_OK) printf("worker flags=%llu\n", (unsigned long long)flags);
+            return 0;
+        }
     }
     return 4;
 }
@@ -110,7 +125,24 @@ int main(int argc, char **argv) {
         os_log(logger, "ApelinLoaded %{public}s", APELIN_BUILD_ID);
         dispatch_async(dispatch_get_main_queue(), ^{
             int token;
-            notify_register_dispatch(AOW_DOMAIN ".ping", &token, dispatch_get_main_queue(), ^(int t){ notify_post(AOW_DOMAIN ".pong"); });
+            int pong;
+            void *framework = dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices", RTLD_LAZY);
+            if (framework) {
+                NSString *__unsafe_unretained *symbol = (NSString *__unsafe_unretained *)dlsym(framework, "LSOpenInBackgroundKey");
+                if (symbol && [*symbol isKindOfClass:NSString.class]) backgroundKey = *symbol;
+            }
+            Class cls = NSClassFromString(@"LSApplicationWorkspace");
+            if ([cls respondsToSelector:@selector(defaultWorkspace)]) {
+                id candidate = [(id)cls defaultWorkspace];
+                if ([candidate respondsToSelector:@selector(openURL:withOptions:)]) workspace = candidate;
+            }
+            if (notify_register_check(AOW_DOMAIN ".pong", &pong) == NOTIFY_STATUS_OK) {
+                notify_register_dispatch(AOW_DOMAIN ".ping", &token, dispatch_get_main_queue(), ^(int t){
+                    uint64_t flags = ((uint64_t)lastSubmission << 8) | 32 | (lockKnown ? 1 : 0) | (locked ? 2 : 0) | ([settings[@"shortcutName"] length] ? 4 : 0) | (workspace && backgroundKey ? 8 : 0) | (enabled(@"enable") ? 16 : 0);
+                    notify_set_state(pong, flags);
+                    notify_post(AOW_DOMAIN ".pong");
+                });
+            }
             reloadSettings();
             if (notify_register_dispatch("com.apple.springboard.lockstate", &token, dispatch_get_main_queue(), ^(int t){ readLockState(t); }) == NOTIFY_STATUS_OK) readLockState(token);
             else os_log_error(logger, "Could not subscribe to lockstate");

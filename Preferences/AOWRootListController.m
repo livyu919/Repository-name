@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import <notify.h>
 
 @interface PSViewController : UIViewController
 @end
@@ -57,11 +58,9 @@ static void AOWPostSettingsChanged(void) {
                 return;
             }
         }
-        NSString *encoded = [name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
-        NSURL *url = [NSURL URLWithString:[@"shortcuts://run-shortcut?name=" stringByAppendingString:encoded]];
-        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL accepted) {
-            if (!accepted) [self showMessage:@"系统未能打开快捷指令，请检查是否已安装快捷指令 App。"];
-        }];
+        if (notify_post("com.user.autoonlinewallpaper.triggernow") != NOTIFY_STATUS_OK) {
+            [self showMessage:@"无法通知壁纸后台服务。"];
+        }
         return;
     }
     [self showMessage:@"请先填写快捷指令名称。"];

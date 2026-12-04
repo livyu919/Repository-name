@@ -1,11 +1,24 @@
 #pragma once
 #import <Foundation/Foundation.h>
 #import <mach-o/dyld.h>
+#import <dlfcn.h>
 #import <limits.h>
 #import <stdlib.h>
 
 // Both package helpers are installed under <bootstrap>/usr/libexec.
 static NSString *AOWInstalledPath(NSString *relativePath) {
+#ifdef APELIN_BOOTSTRAP_ROOTHIDE
+    Dl_info image;
+    if (dladdr((const void *)&AOWInstalledPath, &image) && image.dli_fname) {
+        NSArray *parts = [@(image.dli_fname) pathComponents];
+        for (NSUInteger i = 0; i < parts.count; i++) {
+            if ([parts[i] hasPrefix:@".jbroot-"]) {
+                NSString *root = [NSString pathWithComponents:[parts subarrayWithRange:NSMakeRange(0, i + 1)]];
+                return [root stringByAppendingPathComponent:relativePath];
+            }
+        }
+    }
+#endif
     char executable[PATH_MAX], resolved[PATH_MAX];
     uint32_t size = sizeof(executable);
     if (!_NSGetExecutablePath(executable, &size) && realpath(executable, resolved)) {
