@@ -38,6 +38,10 @@ int main(int argc,char **argv) { @autoreleasepool {
   printf("%s: default=%s explicit=%s\n",field.UTF8String,before?[[before description] UTF8String]:"nil",after?[[after description] UTF8String]:"nil");
  }
  if(!descriptor || !request)return 5;
+ NSString * __unsafe_unretained *source=(NSString * __unsafe_unretained *)dlsym(RTLD_DEFAULT,"WFWorkflowRunSourceCommandLine");
+ if(!source || !*source) { puts("command-line run source unavailable"); return 11; }
+ ((void(*)(id,SEL,id))objc_msgSend)(request,NSSelectorFromString(@"setRunSource:"),*source);
+ printf("using system command-line source: %s\n",[*source UTF8String]);
  AOWRunObserver *observer=[AOWRunObserver new]; observer.resultCode=9;
  id client=[NSClassFromString(@"WFWorkflowRunnerClient") alloc];
  client=((id(*)(id,SEL,id,id))objc_msgSend)(client,NSSelectorFromString(@"initWithDescriptor:runRequest:"),descriptor,request);
