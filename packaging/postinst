@@ -8,5 +8,4 @@ image=com.user.autoonlinewallpaper.imagejob
 for domain in system user/501 gui/501; do
     launchctl bootout "$domain/$image" 2>/dev/null || true
 done
-launchctl bootstrap system '@PREFIX@/Library/LaunchDaemons/com.user.autoonlinewallpaper.imagejob.plist'
 launchctl bootstrap system '@PREFIX@/Library/LaunchDaemons/com.user.autoonlinewallpaper.worker.plist'
