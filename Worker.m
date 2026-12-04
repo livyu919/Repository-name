@@ -43,7 +43,7 @@ static void changeWallpaper(BOOL fromUnlock) {
         NSString *url = [@"shortcuts://run-shortcut?name=" stringByAppendingString:encoded];
         NSString *tool = AOWInstalledPath(@"usr/bin/uiopen");
         if (!tool || access(tool.fileSystemRepresentation, X_OK)) { AOWRecord(@"shortcut", @"uiopen unavailable"); return; }
-        char *args[] = { "uiopen", (char *)url.UTF8String, NULL };
+        char *args[] = { "uiopen", "--url", (char *)url.UTF8String, NULL };
         pid_t pid;
         int err = posix_spawn(&pid, tool.fileSystemRepresentation, NULL, NULL, args, *_NSGetEnviron());
         if (err) { AOWRecord(@"shortcut", [NSString stringWithFormat:@"launch error %d", err]); return; }
@@ -80,6 +80,7 @@ static void readLockState(int token) {
     locked = state != 0;
     lockKnown = YES;
     if (!unlocked || !enabled(@"enable") || !enabled(@"unlockEnable")) return;
+    AOWRecord(@"unlock", settings[@"shortcutName"] ? @"received, shortcut configured" : @"received, missing shortcut name");
     NSUInteger ticket = generation;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds(@"unlockDelay", 2, 0, 30) * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (generation == ticket) changeWallpaper(YES);
