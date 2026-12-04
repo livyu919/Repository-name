@@ -28,7 +28,15 @@ int main(int argc,char **argv) { @autoreleasepool {
  SEL initializer=NSSelectorFromString(@"initWithName:");
  if(![cls instancesRespondToSelector:initializer])return 4;
  id descriptor=((id(*)(id,SEL,id))objc_msgSend)([cls alloc],initializer,@(argv[1]));
- id request=[NSClassFromString(@"WFWorkflowRunRequest") new];
+ id defaultRequest=[NSClassFromString(@"WFWorkflowRunRequest") new];
+ NSUInteger mode=((NSUInteger(*)(id,SEL))objc_msgSend)(defaultRequest,NSSelectorFromString(@"presentationMode"));
+ id request=((id(*)(id,SEL,id,NSUInteger))objc_msgSend)([NSClassFromString(@"WFWorkflowRunRequest") alloc],NSSelectorFromString(@"initWithInput:presentationMode:"),[NSClassFromString(@"WFContentCollection") new],mode);
+ for(NSString *field in @[@"runSource",@"queueIdentifier",@"extensionResourceClasses",@"listenerEndpoints",@"parentBundleIdentifier",@"unableToDecodeInputError"]) {
+  SEL getter=NSSelectorFromString(field);
+  id before=((id(*)(id,SEL))objc_msgSend)(defaultRequest,getter);
+  id after=((id(*)(id,SEL))objc_msgSend)(request,getter);
+  printf("%s: default=%s explicit=%s\n",field.UTF8String,before?[[before description] UTF8String]:"nil",after?[[after description] UTF8String]:"nil");
+ }
  if(!descriptor || !request)return 5;
  AOWRunObserver *observer=[AOWRunObserver new]; observer.resultCode=9;
  id client=[NSClassFromString(@"WFWorkflowRunnerClient") alloc];
