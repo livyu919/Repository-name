@@ -94,7 +94,7 @@ static id prepare(NSString *name) {
     Class req = NSClassFromString(@"WFWorkflowRunRequest");
     Class desc = NSClassFromString(@"WFWorkflowDatabaseRunDescriptor");
     Class content = NSClassFromString(@"WFContentCollection");
-    Class runner = NSClassFromString(@"WFShortcutsAppRunnerClient");
+    Class runner = NSClassFromString(@"WFWorkflowRunnerClient");
     SEL mode = NSSelectorFromString(@"presentationMode");
     SEL initReq = NSSelectorFromString(@"initWithInput:presentationMode:");
     SEL initDesc = NSSelectorFromString(@"initWithName:");
