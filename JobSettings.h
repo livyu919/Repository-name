@@ -21,8 +21,14 @@ static NSString *AOWInstalledPath(NSString *relativePath) {
 static NSDictionary *AOWJobSettings(void) {
     NSString *path = AOWInstalledPath(@"var/mobile/Library/Preferences/com.user.autoonlinewallpaper.plist");
     NSDictionary *stored = path ? [NSDictionary dictionaryWithContentsOfFile:path] : nil;
-    if ([stored[@"source"] isEqual:@"local"]) {
-        NSMutableDictionary *mapped = [stored mutableCopy];
+    if (!stored.count) {
+        CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
+        CFPreferencesAppSynchronize(domain);
+        stored = CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
+    }
+    {
+        NSMutableDictionary *mapped = [stored mutableCopy] ?: [NSMutableDictionary dictionary];
+        mapped[@"source"] = @"local";
         NSString *library = @"/var/mobile/Library/AutoOnlineWallpaper/Library";
         NSMutableArray *paths = [NSMutableArray array];
         id selected = stored[@"libraryPaths"];
@@ -41,8 +47,5 @@ static NSDictionary *AOWJobSettings(void) {
         mapped[@"libraryPaths"] = resolved.array;
         return mapped;
     }
-    if (stored.count) return stored;
-    CFStringRef domain = CFSTR("com.user.autoonlinewallpaper");
-    CFPreferencesAppSynchronize(domain);
-    return CFBridgingRelease(CFPreferencesCopyMultiple(NULL, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost));
+
 }

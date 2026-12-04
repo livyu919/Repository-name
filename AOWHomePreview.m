@@ -31,17 +31,18 @@ static void refresh(UIView *host) {
         NSString *dir = @"/var/mobile/Library/AutoOnlineWallpaper/Library";
         NSArray *paths = [prefs arrayForKey:@"libraryPaths"];
         UIImage *image = nil;
-        if ((!on || [on boolValue]) && (!home || [home boolValue]) && [[prefs stringForKey:@"source"] isEqual:@"local"]) for (id path in paths) {
+        if (![prefs stringForKey:@"shortcutName"].length && (!on || [on boolValue]) && (!home || [home boolValue])) for (id path in paths) {
             if (![path isKindOfClass:NSString.class] || ![[path stringByDeletingLastPathComponent] isEqual:dir]) continue;
             CGImageSourceRef s = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
             if (!s) continue;
-            CGImageRef c = CGImageSourceCreateThumbnailAtIndex(s, 0, (__bridge CFDictionaryRef)@{(id)kCGImageSourceCreateThumbnailFromImageAlways:@YES,(id)kCGImageSourceCreateThumbnailWithTransform:@YES,(id)kCGImageSourceShouldCacheImmediately:@YES,(id)kCGImageSourceThumbnailMaxPixelSize:@1536});
+            CGImageRef c = CGImageSourceCreateThumbnailAtIndex(s, 0, (__bridge CFDictionaryRef)@{(id)kCGImageSourceCreateThumbnailFromImageAlways:@YES,(id)kCGImageSourceCreateThumbnailWithTransform:@YES,(id)kCGImageSourceShouldCacheImmediately:@YES,(id)kCGImageSourceThumbnailMaxPixelSize:@512});
             CFRelease(s); if (c) { image = [UIImage imageWithCGImage:c]; CGImageRelease(c); break; }
         }
         dispatch_async(dispatch_get_main_queue(), ^{ if (target && revision == generation) { target.image = image; os_log(logHandle,"HomePreview image attached=%{public}d",image != nil); } });
     }});
 }
 static void moved(UIView *v,SEL s) { previous(v,s); if (v.window) refresh(v); }
+
 __attribute__((constructor)) static void start(void) {
     logHandle = os_log_create("com.user.autoonlinewallpaper","preview"); os_log(logHandle,"ApelinLoaded %{public}s",APELIN_BUILD_ID);
     dispatch_async(dispatch_get_main_queue(), ^{

@@ -41,6 +41,26 @@ static void changeWallpaper(BOOL fromUnlock) {
     if (busy || !enabled(@"enable") || (!enabled(@"lockScreen") && !enabled(@"homeScreen"))) return;
     NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
     if (fromUnlock && (locked || !enabled(@"unlockEnable") || now - lastStart < seconds(@"unlockCooldown", 5, 3, 120))) return;
+    NSString *name = settings[@"shortcutName"];
+    if ([name isKindOfClass:NSString.class] && name.length) {
+        if (!lockKnown || locked || now - lastStart < 3) return;
+        NSString *encoded = [name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
+        NSString *url = [@"shortcuts://run-shortcut?name=" stringByAppendingString:encoded];
+        NSString *tool = AOWInstalledPath(@"usr/bin/uiopen");
+        if (!tool || access(tool.fileSystemRepresentation, X_OK)) { AOWRecord(@"shortcut", @"uiopen unavailable"); return; }
+        char *args[] = { "uiopen", (char *)url.UTF8String, NULL };
+        pid_t pid;
+        int err = posix_spawn(&pid, tool.fileSystemRepresentation, NULL, NULL, args, *_NSGetEnviron());
+        if (err) { AOWRecord(@"shortcut", [NSString stringWithFormat:@"launch error %d", err]); return; }
+        lastStart = now;
+        busy = YES;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            int status = 0; pid_t result;
+            do { result = waitpid(pid, &status, 0); } while (result < 0 && errno == EINTR);
+            dispatch_async(dispatch_get_main_queue(), ^{ busy = NO; AOWRecord(@"shortcut", result > 0 && WIFEXITED(status) && !WEXITSTATUS(status) ? @"URL submitted" : @"URL launch failed"); });
+        });
+        return;
+    }
     if (requestToken < 0 && notify_register_check(AOW_REQUEST, &requestToken) != NOTIFY_STATUS_OK) return;
     uint64_t mask = enabled(@"lockScreen") + 2 * enabled(@"homeScreen");
     uint64_t request = ((uint64_t)(now * 1000000) << 2) | mask;

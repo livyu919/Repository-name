@@ -1,9 +1,9 @@
 Package: com.user.autoonlinewallpaper
 Name: 锁屏画报
-Version: 2.2.2~rc36
+Version: 2.2.2~rc42
 Architecture: iphoneos-arm64
 Description: Unlock-triggered automatic wallpaper changer for RootHide
- Supports Bing / Unsplash / custom API / local library.
+ Uses the local wallpaper library or a configured shortcut.
  Unlock-triggered and interval-based wallpaper change.
  iOS 17 runtime PosterBoard/SBSUI adapter with guarded fallback.
 Maintainer: user

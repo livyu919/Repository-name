@@ -48,7 +48,7 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
     
     [defaults setObject:remaining forKey:@"libraryPaths"];
     if (remaining.count == 0) {
-        [defaults setObject:@"bing" forKey:@"source"];
+        [defaults setObject:@"local" forKey:@"source"];
     }
     [defaults synchronize];
     
@@ -399,6 +399,24 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 }
 
 - (void)triggerNow:(id)sender {
+    [self.view endEditing:YES];
+    for (id specifier in [self specifiers]) {
+        if (![[specifier propertyForKey:@"key"] isEqual:@"shortcutName"]) continue;
+        NSString *name = [self readPreferenceValue:specifier];
+        if (![name isKindOfClass:NSString.class] || !name.length) break;
+        for (id option in [self specifiers]) {
+            if ([[option propertyForKey:@"key"] isEqual:@"enable"] && ![[self readPreferenceValue:option] boolValue]) {
+                [self showMessage:@"请先开启插件。"];
+                return;
+            }
+        }
+        NSString *encoded = [name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
+        NSURL *url = [NSURL URLWithString:[@"shortcuts://run-shortcut?name=" stringByAppendingString:encoded]];
+        [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL accepted) {
+            if (!accepted) [self showMessage:@"系统未能打开快捷指令，请检查是否已安装快捷指令 App。"];
+        }];
+        return;
+    }
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFSTR("com.user.autoonlinewallpaper.triggernow"), NULL, NULL, YES);
     [self showMessage:@"已发送更换请求。请查看壁纸是否变化（需要开启启用插件）。"];
 }
