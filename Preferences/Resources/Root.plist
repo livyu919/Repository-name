@@ -211,7 +211,7 @@
 		</dict>
 		<dict>
 			<key>cell</key><string>PSButtonCell</string>
-			<key>label</key><string>测试：用图库图片更换主屏幕</string>
+			<key>label</key><string>图库随机换主屏幕（使用剪贴板）</string>
 			<key>action</key><string>applyImportedPreview:</string>
 		</dict>
 		<dict>

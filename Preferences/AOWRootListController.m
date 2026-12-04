@@ -347,7 +347,28 @@ static NSArray<NSString *> *AOWRemoveLibraryPaths(NSArray<NSString *> *toRemove)
 }
 
 - (void)applyImportedPreview:(id)sender {
-    [self sendImportedPreviewToHome:YES];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:kAOWLibraryDir error:nil];
+        NSUInteger start = names.count ? arc4random_uniform((uint32_t)names.count) : 0;
+        NSData *jpeg = nil;
+        for (NSUInteger i = 0; i < names.count && !jpeg; i++) {
+            NSString *path = [kAOWLibraryDir stringByAppendingPathComponent:names[(start+i) % names.count]];
+            CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], NULL);
+            if (!source) continue;
+            NSDictionary *options = @{(id)kCGImageSourceThumbnailMaxPixelSize:@2400, (id)kCGImageSourceCreateThumbnailFromImageAlways:@YES, (id)kCGImageSourceCreateThumbnailWithTransform:@YES};
+            CGImageRef image = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)options);
+            CFRelease(source);
+            if (image) { jpeg = UIImageJPEGRepresentation([UIImage imageWithCGImage:image], 0.9); CGImageRelease(image); }
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!self.viewIfLoaded.window) return;
+            if (!jpeg.length) { [self showMessage:@"图库里没有可读取的照片，请先导入。 "]; return; }
+            [UIPasteboard.generalPasteboard setItems:@[@{@"public.jpeg":jpeg}] options:@{UIPasteboardOptionLocalOnly:@YES, UIPasteboardOptionExpirationDate:[NSDate dateWithTimeIntervalSinceNow:120]}];
+            NSString *name = [@"本地图库换壁纸" stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
+            NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"shortcuts://run-shortcut?name=%@&input=clipboard", name]];
+            [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL accepted){ if (!accepted) [self showMessage:@"无法打开快捷指令 App。 "]; }];
+        });
+    });
 }
 
 - (void)sendImportedPreviewToHome:(BOOL)apply {
