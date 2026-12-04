@@ -1,0 +1,17 @@
+# WorkflowKit investigation on iOS 17.0
+
+The installed package remains rc50. These standalone tools are not packaged.
+
+- `inspect_workflow.m` reads runtime classes, methods, and protocols without starting a shortcut.
+- `direct_shortcut.m` defaults to constructing a named descriptor and runner delegate only. `--run` starts one real shortcut and must be used only for an authorized device test.
+- `resolve_shortcut.m` is an unsuccessful local-database probe: defaultDatabase was unavailable; WFInitialization with database enabled terminated inside the framework because a directory URL was nil. Do not put this initialization in the worker.
+
+Observed results:
+
+1. WFWorkflowDatabaseRunDescriptor initWithName: constructs successfully without initializing a local database. Secure encoding passed. This does not prove the name resolves remotely.
+2. WFWorkflowRunRequest's default presentationMode is 0. Its semantic meaning has not been verified.
+3. Calling runWorkflowWithRequest:descriptor:completion: directly returned a WFWorkflowRunningContext but no completion within 25 seconds. The block contract was not verified; this is inconclusive.
+4. Using the runner's start entry with runtime-verified WFWorkflowRunnerClientDelegate selectors returned a failure within one second: WFBackgroundShortcutRunnerErrorDomain code 0, cancelled NO. No started callback was received. The error contained no underlying cause.
+5. UI tree reads before and after test 4 showed Apelin. Wallpaper changes, transient foreground changes, and Dynamic Island appearance were not visually verified.
+
+Next investigation: identify the source of the background-runner error using concurrent live logs during a separately authorized execution test, or inspect the relevant framework implementation. Do not infer a missing entitlement from error code 0, guess private enum meanings, or integrate this route into the worker as working.
