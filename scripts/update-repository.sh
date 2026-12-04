@@ -74,6 +74,12 @@ for file in index.html CydiaIcon.png sileo-featured.json; do
     cp "$file" "$site_dir/"
   fi
 done
+# Serve the selected source avatar under the Retina filenames as well.
+if [[ -f "$site_dir/CydiaIcon.png" ]]; then
+  for scale in 2 3; do
+    cp "$site_dir/CydiaIcon.png" "$site_dir/CydiaIcon@${scale}x.png"
+  done
+fi
 # The home page's QR code: Irisin's add-source link for the address
 # Pages serves, which the Camera opens in Irisin. Left out without
 # qrencode or an address, and the page shows the card without it.
