@@ -37,11 +37,15 @@ for arch in $archs; do
     clang -arch "$arch" "$@" -fobjc-arc -D"$macro=1" \
         "-DAPELIN_BUILD_ID=\"$APELIN_BUILD_ID\"" "-DAPELIN_PACKAGE_ID=\"${pkgid:?}\"" \
         "$APELIN_PROJECT_ROOT/Worker.m" -framework Foundation -o "worker.$arch"
+    clang -arch "$arch" "$@" -fobjc-arc -dynamiclib -fvisibility=hidden -D"$macro=1" \
+        "-DAPELIN_BUILD_ID=\"$APELIN_BUILD_ID\"" "-DAPELIN_PACKAGE_ID=\"${pkgid:?}\"" \
+        "$APELIN_PROJECT_ROOT/ShortcutsRunner.m" -framework UIKit -framework Foundation \
+        -install_name @rpath/AOWShortcutsBridge.dylib -o "bridge.$arch"
     clang -arch "$arch" "$@" -fobjc-arc -bundle -F"$SDKROOT/System/Library/PrivateFrameworks" -framework Preferences \
         "$APELIN_PROJECT_ROOT/Preferences/AOWRootListController.m" -framework UIKit \
         -framework Foundation -framework CoreFoundation -o "prefs.$arch"
 done
-for product in worker prefs; do
+for product in worker prefs bridge; do
     if [ "$archs" = arm64e ]; then
         cp "$product.arm64e" "${product:?}"
     else
@@ -49,6 +53,9 @@ for product in worker prefs; do
     fi
     ldid -S "$product"
 done
+mkdir -p "${lib:?}/MobileSubstrate/DynamicLibraries"
+install -m 755 bridge "${lib:?}/MobileSubstrate/DynamicLibraries/AOWShortcutsBridge.dylib"
+install -m 644 "$APELIN_PROJECT_ROOT/packaging/AOWShortcutsBridge.plist" "${lib:?}/MobileSubstrate/DynamicLibraries/AOWShortcutsBridge.plist"
 install -m 755 worker "${root:?}$APELIN_PREFIX/usr/libexec/aow-worker"
 install -m 755 prefs "${bundle:?}/$prefs"
 dpkg-deb --root-owner-group -b "${root:?}" "${APELIN_PACKAGE_DIR:?}/"

@@ -1,5 +1,6 @@
 #import "JobTrace.h"
 #import "JobSettings.h"
+#import "ShortcutBridge.h"
 #import <mach-o/dyld.h>
 #import <spawn.h>
 #import <sys/wait.h>
@@ -32,14 +33,21 @@ static NSInteger seconds(NSString *key, NSInteger fallback, NSInteger min, NSInt
     return MIN(max, MAX(min, number));
 }
 
-@protocol AOWWorkspace
-+ (id<AOWWorkspace>)defaultWorkspace;
-- (BOOL)openURL:(NSURL *)url withOptions:(NSDictionary *)options;
-@end
-static id<AOWWorkspace> workspace;
-static NSString *backgroundKey;
-// Latest submission: 0 pending first request, 1 accepted, 2 declined.
 static unsigned lastSubmission;
+static uint64_t requestID;
+static BOOL acknowledged;
+static int requestToken;
+static void receiveReply(int token) {
+    uint64_t state = 0;
+    if (notify_get_state(token, &state) != NOTIFY_STATUS_OK || (state >> 3) != requestID) return;
+    unsigned result = state & 7;
+    if (result < AOWBridgeAccepted || result > AOWBridgeRejected) return;
+    acknowledged = YES;
+    lastSubmission = result;
+    if (result != AOWBridgeAccepted) busy = NO;
+    os_log(logger, "Shortcut bridge result=%u request=%llu", result, requestID);
+    AOWRecord(@"submission", [NSString stringWithFormat:@"bridge result %u", result]);
+}
 
 static void changeWallpaper(BOOL fromUnlock) {
     if (busy || !enabled(@"enable")) return;
@@ -48,22 +56,28 @@ static void changeWallpaper(BOOL fromUnlock) {
     NSString *name = settings[@"shortcutName"];
     if ([name isKindOfClass:NSString.class] && name.length) {
         if (!lockKnown || locked || now - lastStart < 3) return;
-        NSString *encoded = [name stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
-        NSString *url = [@"shortcuts://run-shortcut?name=" stringByAppendingString:encoded];
-        if (!workspace || !backgroundKey) {
-            AOWRecord(@"submission", @"background launch unavailable");
+        NSString *path = AOWBridgePath();
+        uint64_t nextID = ((uint64_t)arc4random() << 24) | (arc4random() & 0xffffff);
+        NSDictionary *request = @{@"id": @(nextID), @"name": name, @"uptime": @(now)};
+        if (!path || ![request writeToFile:path atomically:YES]) {
+            AOWRecord(@"submission", @"bridge request write failed");
             return;
         }
+        requestID = nextID;
         lastStart = now;
         busy = YES;
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            BOOL accepted = [workspace openURL:[NSURL URLWithString:url] withOptions:@{backgroundKey: @YES}];
-            dispatch_async(dispatch_get_main_queue(), ^{
+        acknowledged = NO;
+        lastSubmission = 0;
+        notify_set_state(requestToken, requestID);
+        uint32_t status = notify_post(AOW_RUN_NOTIFICATION);
+        os_log(logger, "Shortcut bridge posted=%u request=%llu", status, requestID);
+        if (status != NOTIFY_STATUS_OK) { busy = NO; return; }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            if (requestID == nextID && !acknowledged) {
                 busy = NO;
-                lastSubmission = accepted ? 1 : 2;
-                AOWRecord(@"submission", accepted ? @"background request accepted" : @"background request declined");
-                os_log(logger, "Shortcut URL accepted=%d", accepted);
-            });
+                AOWRecord(@"submission", @"bridge acknowledgement absent; no retry");
+                os_log_error(logger, "Bridge acknowledgement absent; no retry");
+            }
         });
         return;
     }
@@ -126,19 +140,11 @@ int main(int argc, char **argv) {
         dispatch_async(dispatch_get_main_queue(), ^{
             int token;
             int pong;
-            void *framework = dlopen("/System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices", RTLD_LAZY);
-            if (framework) {
-                NSString *__unsafe_unretained *symbol = (NSString *__unsafe_unretained *)dlsym(framework, "LSOpenInBackgroundKey");
-                if (symbol && [*symbol isKindOfClass:NSString.class]) backgroundKey = *symbol;
-            }
-            Class cls = NSClassFromString(@"LSApplicationWorkspace");
-            if ([cls respondsToSelector:@selector(defaultWorkspace)]) {
-                id candidate = [(id)cls defaultWorkspace];
-                if ([candidate respondsToSelector:@selector(openURL:withOptions:)]) workspace = candidate;
-            }
+            if (notify_register_check(AOW_RUN_NOTIFICATION, &requestToken) != NOTIFY_STATUS_OK) return;
+            notify_register_dispatch(AOW_REPLY_NOTIFICATION, &token, dispatch_get_main_queue(), ^(int t){ receiveReply(t); });
             if (notify_register_check(AOW_DOMAIN ".pong", &pong) == NOTIFY_STATUS_OK) {
                 notify_register_dispatch(AOW_DOMAIN ".ping", &token, dispatch_get_main_queue(), ^(int t){
-                    uint64_t flags = ((uint64_t)lastSubmission << 8) | 32 | (lockKnown ? 1 : 0) | (locked ? 2 : 0) | ([settings[@"shortcutName"] length] ? 4 : 0) | (workspace && backgroundKey ? 8 : 0) | (enabled(@"enable") ? 16 : 0);
+                    uint64_t flags = ((uint64_t)lastSubmission << 8) | 32 | (lockKnown ? 1 : 0) | (locked ? 2 : 0) | ([settings[@"shortcutName"] length] ? 4 : 0) | (busy ? 8 : 0) | (enabled(@"enable") ? 16 : 0);
                     notify_set_state(pong, flags);
                     notify_post(AOW_DOMAIN ".pong");
                 });
