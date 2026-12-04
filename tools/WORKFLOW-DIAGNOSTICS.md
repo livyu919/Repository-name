@@ -14,6 +14,8 @@ Observed results:
 4. Using the runner's start entry with runtime-verified WFWorkflowRunnerClientDelegate selectors returned a failure within one second: WFBackgroundShortcutRunnerErrorDomain code 0, cancelled NO. No started callback was received. The error contained no underlying cause.
 5. UI tree reads before and after test 4 showed Apelin. Wallpaper changes, transient foreground changes, and Dynamic Island appearance were not visually verified.
 
+6. Explicit initWithInput:presentationMode: using an empty WFContentCollection and the observed default mode 0 also returned WFBackgroundShortcutRunnerErrorDomain code 0, cancelled NO, with no started callback. Changing construction alone did not fix execution. The runSource getter changed from nil to unknown. Calling unableToDecodeInputError directly returns an error object in both constructions; that getter is not proof that input decoding actually failed.
+
 Additional runtime inspection:
 
 - WFWorkflowRunnerClient's implementation image is VoiceShortcutClient.framework, not WorkflowKit.framework. Loading WorkflowKit loads this dependency too.
