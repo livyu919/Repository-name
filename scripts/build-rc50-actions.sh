@@ -21,7 +21,9 @@ awk '
     { description = 0; print }
 ' control > control.new
 mv control.new control
-sed -i 's/^Version:.*/Version: 2.2.4/; /^Section:/a Icon: https://raw.githubusercontent.com/livyu919/Repository-name/main/depictions/com.user.autoonlinewallpaper/icon.png' control
+sed -i 's/锁屏画报/在线更换壁纸/g' control Preferences/Resources/Root.plist \
+    Preferences/AOWRootListController.m "$icons/AutoOnlineWallpaper.plist"
+sed -i 's/^Version:.*/Version: 2.2.5/; /^Section:/a Icon: https://raw.githubusercontent.com/livyu919/Repository-name/main/depictions/com.user.autoonlinewallpaper/icon.png' control
 sed -i '/^#import <UIKit\/UIKit.h>/a #import <dlfcn.h>\n#import <fcntl.h>\n#import <unistd.h>\n#import <errno.h>' Preferences/AOWRootListController.m
 sed -i '/^- (void)showMessage:/i #include "WallpaperActions.inc"' Preferences/AOWRootListController.m
 sed -i 's|/AutoOnlineWallpaper\.png "${bundle|/AutoOnlineWallpaper*.png "${bundle|' scripts/build-apelin.sh
