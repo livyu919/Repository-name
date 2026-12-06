@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+: "${APELIN_PROJECT_ROOT:?}" "${TMPDIR:?}" "${APELIN_PACKAGE_DIR:?}"
+stage=$(mktemp -d "${TMPDIR%/}/aow-actions.XXXXXX")
+trap 'rm -rf -- "${stage:?}"' EXIT
+unzip -q LockScreenPictorial-rc50-source.zip -d "${stage:?}"
+cp rc50/UnlockWorker.m "${stage:?}/Worker.m"
+icons=layout/Library/PreferenceLoader/Preferences
+cp "${icons:?}"/AutoOnlineWallpaper*.png "${stage:?}/${icons:?}/"
+cp Preferences/WallpaperActions.inc "${stage:?}/Preferences/"
+cp Preferences/Resources/Root.plist "${stage:?}/Preferences/Resources/"
+cd "${stage:?}"
+awk '
+    /^Description:/ {
+        print "Description: 解锁后或按设定的时间间隔，自动运行你指定的快捷指令更换壁纸。"
+        print " 首次使用可在插件设置中添加「在线更换壁纸」。这条快捷指令会先返回主屏幕，再下载并应用新壁纸。"
+        description = 1
+        next
+    }
+    description && /^[[:blank:]]/ { next }
+    { description = 0; print }
+' control > control.new
+mv control.new control
+sed -i 's/^Version:.*/Version: 2.2.4/; /^Section:/a Icon: https://raw.githubusercontent.com/livyu919/Repository-name/main/depictions/com.user.autoonlinewallpaper/icon.png' control
+sed -i '/^#import <UIKit\/UIKit.h>/a #import <dlfcn.h>\n#import <fcntl.h>\n#import <unistd.h>\n#import <errno.h>' Preferences/AOWRootListController.m
+sed -i '/^- (void)showMessage:/i #include "WallpaperActions.inc"' Preferences/AOWRootListController.m
+sed -i 's|/AutoOnlineWallpaper\.png "${bundle|/AutoOnlineWallpaper*.png "${bundle|' scripts/build-apelin.sh
+sh -n scripts/build-apelin.sh
+APELIN_PROJECT_ROOT="${stage:?}" sh scripts/build-apelin.sh
