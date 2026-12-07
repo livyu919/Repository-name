@@ -1,6 +1,6 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
-    UIBarButtonItem *item = [[UIBarButtonItem alloc] initWithTitle:@"一键注销" style:UIBarButtonItemStylePlain target:self action:@selector(aowRespring:)];
+    UIBarButtonItem *item = [[UIBarButtonItem alloc] initWithTitle:@"注销" style:UIBarButtonItemStylePlain target:self action:@selector(aowRespring:)];
     item.accessibilityHint = @"重新启动桌面";
     self.navigationItem.rightBarButtonItem = item;
 }
@@ -28,17 +28,22 @@
 
 - (void)saveCurrentWallpaper:(id)sender {
     if (self.presentedViewController) return;
-    NSString *folder = @"/var/mobile/Library/SpringBoard";
-    UIImage *image = nil;
-    for (NSString *name in @[@"26HomeCurrentWallpaper.jpg", @"HomeBackgroundThumbnail.jpg"]) {
-        NSString *path = [folder stringByAppendingPathComponent:name];
-        image = [UIImage imageWithContentsOfFile:path];
-        if (image.CGImage) break;
-    }
-    if (!image.CGImage) {
-        [self showMessage:@"没有可读取的主屏幕壁纸缓存。"];
-        return;
-    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *path = AOWSelectedPhotoPath();
+        UIImage *image = path ? [UIImage imageWithContentsOfFile:path] : nil;
+        BOOL current = image.CGImage && [path isEqual:AOWSelectedPhotoPath()];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.presentedViewController || !self.view.window) return;
+            if (!current) {
+                [self showMessage:@"无法确认当前主屏幕的配对照片原图。"];
+                return;
+            }
+            [self aowSharePhoto:image];
+        });
+    });
+}
+
+- (void)aowSharePhoto:(UIImage *)image {
     UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[image] applicationActivities:nil];
     sheet.popoverPresentationController.sourceView = self.view;
     sheet.popoverPresentationController.sourceRect = self.view.bounds;
