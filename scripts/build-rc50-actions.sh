@@ -7,7 +7,7 @@ unzip -q LockScreenPictorial-rc50-source.zip -d "${stage:?}"
 cp rc50/UnlockWorker.m "${stage:?}/Worker.m"
 icons=layout/Library/PreferenceLoader/Preferences
 cp "${icons:?}"/AutoOnlineWallpaper*.png "${stage:?}/${icons:?}/"
-cp Preferences/WallpaperActions.inc "${stage:?}/Preferences/"
+cp Preferences/WallpaperActions.inc Preferences/RespringServices.h "${stage:?}/Preferences/"
 cp Preferences/Resources/Root.plist "${stage:?}/Preferences/Resources/"
 cd "${stage:?}"
 awk '
@@ -23,7 +23,9 @@ awk '
 mv control.new control
 sed -i 's/锁屏画报/在线更换壁纸/g' control Preferences/Resources/Root.plist \
     Preferences/AOWRootListController.m "$icons/AutoOnlineWallpaper.plist"
-sed -i 's/^Version:.*/Version: 2.2.5/; /^Section:/a Icon: https://raw.githubusercontent.com/livyu919/Repository-name/main/depictions/com.user.autoonlinewallpaper/icon.png' control
+sed -i '1i #import "RespringServices.h"' Preferences/AOWRootListController.m
+sed -i 's/-framework Preferences /-framework Preferences -weak_framework SpringBoardServices -weak_framework FrontBoardServices /' scripts/build-apelin.sh
+sed -i 's/^Version:.*/Version: 2.2.6/; /^Section:/a Icon: https://raw.githubusercontent.com/livyu919/Repository-name/main/depictions/com.user.autoonlinewallpaper/icon.png' control
 sed -i '/^#import <UIKit\/UIKit.h>/a #import <dlfcn.h>\n#import <fcntl.h>\n#import <unistd.h>\n#import <errno.h>' Preferences/AOWRootListController.m
 sed -i '/^- (void)showMessage:/i #include "WallpaperActions.inc"' Preferences/AOWRootListController.m
 sed -i 's|/AutoOnlineWallpaper\.png "${bundle|/AutoOnlineWallpaper*.png "${bundle|' scripts/build-apelin.sh
