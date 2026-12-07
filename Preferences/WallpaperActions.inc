@@ -27,15 +27,16 @@
 }
 
 - (void)saveCurrentWallpaper:(id)sender {
-    static UIImage *(*currentHomeImage)(void);
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        void *framework = dlopen("/System/Library/PrivateFrameworks/SpringBoardUIServices.framework/SpringBoardUIServices", RTLD_LAZY | RTLD_LOCAL);
-        if (framework) currentHomeImage = dlsym(framework, "SBSUIWallpaperGetCurrentHomeScreenImage");
-    });
-    UIImage *image = currentHomeImage ? currentHomeImage() : nil;
-    if (![image isKindOfClass:UIImage.class] || image.size.width <= 0 || image.size.height <= 0) {
-        [self showMessage:@"系统未能读取当前主屏幕壁纸。"];
+    if (self.presentedViewController) return;
+    NSString *folder = @"/var/mobile/Library/SpringBoard";
+    UIImage *image = nil;
+    for (NSString *name in @[@"26HomeCurrentWallpaper.jpg", @"HomeBackgroundThumbnail.jpg"]) {
+        NSString *path = [folder stringByAppendingPathComponent:name];
+        image = [UIImage imageWithContentsOfFile:path];
+        if (image.CGImage) break;
+    }
+    if (!image.CGImage) {
+        [self showMessage:@"没有可读取的主屏幕壁纸缓存。"];
         return;
     }
     UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[image] applicationActivities:nil];

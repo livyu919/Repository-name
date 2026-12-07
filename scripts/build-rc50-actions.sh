@@ -25,7 +25,7 @@ sed -i 's/锁屏画报/在线更换壁纸/g' control Preferences/Resources/Root.
     Preferences/AOWRootListController.m "$icons/AutoOnlineWallpaper.plist"
 sed -i '1i #import "RespringServices.h"' Preferences/AOWRootListController.m
 sed -i 's/-framework Preferences /-framework Preferences -weak_framework SpringBoardServices -weak_framework FrontBoardServices /' scripts/build-apelin.sh
-sed -i 's/^Version:.*/Version: 2.2.6/; /^Section:/a Icon: https://raw.githubusercontent.com/livyu919/Repository-name/main/depictions/com.user.autoonlinewallpaper/icon.png' control
+sed -i 's/^Version:.*/Version: 2.2.7/; /^Section:/a Icon: https://raw.githubusercontent.com/livyu919/Repository-name/main/depictions/com.user.autoonlinewallpaper/icon.png' control
 sed -i '/^#import <UIKit\/UIKit.h>/a #import <dlfcn.h>\n#import <fcntl.h>\n#import <unistd.h>\n#import <errno.h>' Preferences/AOWRootListController.m
 sed -i '/^- (void)showMessage:/i #include "WallpaperActions.inc"' Preferences/AOWRootListController.m
 sed -i 's|/AutoOnlineWallpaper\.png "${bundle|/AutoOnlineWallpaper*.png "${bundle|' scripts/build-apelin.sh
