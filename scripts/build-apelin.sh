@@ -3,8 +3,6 @@ set -eu
 : "${APELIN_PACKAGE_DIR:?run through apelin_project_build}" "${APELIN_PROJECT_ROOT:?}"
 : "${APELIN_BOOTSTRAP:?}" "${APELIN_ARCHITECTURE:?}" "${APELIN_PREFIX?}"
 : "${APELIN_BUILD_ID:?}" "${TMPDIR:?}" "${SDKROOT:?}"
-APELIN_PROJECT_ROOT="${APELIN_PROJECT_ROOT:?}/bg2"
-cd bg2
 case "$APELIN_BOOTSTRAP:$APELIN_ARCHITECTURE:$APELIN_PREFIX" in
     roothide:iphoneos-arm64e:) archs=arm64e; macro=APELIN_BOOTSTRAP_ROOTHIDE ;;
     rootless:iphoneos-arm64:/var/jb) archs='arm64 arm64e'; macro=APELIN_BOOTSTRAP_ROOTLESS ;;
