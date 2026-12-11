@@ -46,6 +46,16 @@ static void AOWPostSettingsChanged(void) {
     return _specifiers;
 }
 
+- (void)addShortcut:(id)sender {
+    NSURL *url = [NSURL URLWithString:@"https://www.icloud.com/shortcuts/43cc7c5a495c4c388f73579b714f1f90"];
+    if (!url) return;
+    [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL success) {
+        if (!success) dispatch_async(dispatch_get_main_queue(), ^{
+            [self showMessage:@"打开快捷指令 App 失败。请确认已安装快捷指令。"];
+        });
+    }];
+}
+
 - (void)triggerNow:(id)sender {
     [self.view endEditing:YES];
     for (id specifier in [self specifiers]) {

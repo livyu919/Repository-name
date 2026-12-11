@@ -3,6 +3,8 @@ set -eu
 : "${APELIN_PACKAGE_DIR:?run through apelin_project_build}" "${APELIN_PROJECT_ROOT:?}"
 : "${APELIN_BOOTSTRAP:?}" "${APELIN_ARCHITECTURE:?}" "${APELIN_PREFIX?}"
 : "${APELIN_BUILD_ID:?}" "${TMPDIR:?}" "${SDKROOT:?}"
+APELIN_PROJECT_ROOT="${APELIN_PROJECT_ROOT:?}/bg2"
+cd bg2
 case "$APELIN_BOOTSTRAP:$APELIN_ARCHITECTURE:$APELIN_PREFIX" in
     roothide:iphoneos-arm64e:) archs=arm64e; macro=APELIN_BOOTSTRAP_ROOTHIDE ;;
     rootless:iphoneos-arm64:/var/jb) archs='arm64 arm64e'; macro=APELIN_BOOTSTRAP_ROOTLESS ;;
@@ -34,6 +36,10 @@ case "${APELIN_CONFIGURATION:?}" in
     *) exit 1 ;;
 esac
 for arch in $archs; do
+    clang -arch "$arch" "$@" -x objective-c -fobjc-arc -dynamiclib -D"$macro=1" \
+        "-DAPELIN_BUILD_ID=\"$APELIN_BUILD_ID\"" "-DAPELIN_PACKAGE_ID=\"${pkgid:?}\"" \
+        "$APELIN_PROJECT_ROOT/Tweak.xm" -framework UIKit -framework Foundation \
+        -install_name @rpath/AOWUnlock.dylib -o "unlock.$arch"
     clang -arch "$arch" "$@" -fobjc-arc -D"$macro=1" \
         "-DAPELIN_BUILD_ID=\"$APELIN_BUILD_ID\"" "-DAPELIN_PACKAGE_ID=\"${pkgid:?}\"" \
         "$APELIN_PROJECT_ROOT/Worker.m" -framework Foundation -o "worker.$arch"
@@ -45,7 +51,7 @@ for arch in $archs; do
         "$APELIN_PROJECT_ROOT/Preferences/AOWRootListController.m" -framework UIKit \
         -framework Foundation -framework CoreFoundation -o "prefs.$arch"
 done
-for product in worker prefs bridge; do
+for product in worker prefs bridge unlock; do
     if [ "$archs" = arm64e ]; then
         cp "$product.arm64e" "${product:?}"
     else
@@ -54,6 +60,8 @@ for product in worker prefs bridge; do
     ldid -S "$product"
 done
 mkdir -p "${lib:?}/MobileSubstrate/DynamicLibraries"
+install -m 755 unlock "${lib:?}/MobileSubstrate/DynamicLibraries/AOWUnlock.dylib"
+install -m 644 "$APELIN_PROJECT_ROOT/AutoOnlineWallpaper.plist" "${lib:?}/MobileSubstrate/DynamicLibraries/AOWUnlock.plist"
 install -m 755 bridge "${lib:?}/MobileSubstrate/DynamicLibraries/AOWShortcutsBridge.dylib"
 install -m 644 "$APELIN_PROJECT_ROOT/packaging/AOWShortcutsBridge.plist" "${lib:?}/MobileSubstrate/DynamicLibraries/AOWShortcutsBridge.plist"
 install -m 755 worker "${root:?}$APELIN_PREFIX/usr/libexec/aow-worker"
