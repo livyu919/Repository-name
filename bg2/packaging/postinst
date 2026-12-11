@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+label=com.user.autoonlinewallpaper.worker
+for domain in system user/501 gui/501; do
+    launchctl bootout "$domain/$label" 2>/dev/null || true
+done
+image=com.user.autoonlinewallpaper.imagejob
+for domain in system user/501 gui/501; do
+    launchctl bootout "$domain/$image" 2>/dev/null || true
+done
+launchctl bootstrap system '@PREFIX@/Library/LaunchDaemons/com.user.autoonlinewallpaper.worker.plist'

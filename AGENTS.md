@@ -1,5 +1,7 @@
 # 构建与验证
 
+本工作区当前构建 `bg2/` 下的指定提交快照与解锁改动。运行 `apelin_project_build`，具体行为及验证方法见 `bg2/AGENTS.md`。下文记录外层 main 分支原有流程。
+
 Apelin 工作区通过 `apelin_project_build` 运行 `scripts/build-apelin.sh`。新导入时设置 `external.script` 为该路径，`external.interpreter` 为 `sh`。用 `sh -n scripts/build-apelin.sh` 检查脚本。
 
 `Worker.m` 是 mobile 身份的 launchd 服务入口，处理解锁、定时及手动请求。51bg1 通过 `ShortcutBridge.h` 写入带唯一编号与有效期的请求，并通知 `ShortcutsRunner.m`（仅注入 `com.apple.shortcuts`）。包安装服务、设置面板、PreferenceLoader 入口和 Shortcuts 组件；不安装旧 SpringBoard 组件或 tools 诊断程序。`packaging/` 提供服务描述及安装卸载脚本。
